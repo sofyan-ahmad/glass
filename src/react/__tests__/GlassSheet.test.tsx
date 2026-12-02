@@ -98,6 +98,8 @@ describe('GlassSheet', () => {
     act(() => vi.advanceTimersByTime(SETTLE_MS));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(dialog.style.transform).toBe('');
+    // Closed: the open animation is back for the next time it opens.
+    expect(dialog.style.animation).toBe('');
   });
 
   it('stays off-screen until the close is committed, so it never flashes at rest', () => {
@@ -201,6 +203,8 @@ describe('GlassSheet', () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(dialog).toHaveAttribute('open');
     expect(dialog.style.transform).toBe('');
+    // The open animation stays off, or it would replay now that the drag is over.
+    expect(dialog.style.animation).toBe('none');
   });
 
   it('closes on a quick downward flick', () => {

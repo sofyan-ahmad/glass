@@ -640,9 +640,9 @@
     }
   }
 
-  /* While a finger drags the sheet, it follows exactly (no easing). */
+  /* While a finger drags the sheet, it follows exactly (no easing). The hook switches the
+     open animation off inline, and keeps it off until the sheet closes. */
   dialog.glass-dialog[data-dragging] {
-    animation: none;
     transition: none;
     user-select: none;
   }

@@ -177,6 +177,10 @@ export function useSwipeToClose(
         drag.active = true;
         sheet.setAttribute('data-dragging', '');
         sheet.style.transition = 'none';
+        // Off until the sheet closes (see cleanup). An open animation with a fill mode would
+        // override the inline transform, and switching it off only for the drag would replay
+        // it on release.
+        sheet.style.animation = 'none';
       }
       const now = performance.now();
       const dt = now - drag.lastT;
@@ -278,6 +282,7 @@ export function useSwipeToClose(
 
     return () => {
       alive = false;
+      sheet.style.animation = '';
       clearTimer();
       resetStyles();
       sheet.removeEventListener('touchstart', onTouchStart);
