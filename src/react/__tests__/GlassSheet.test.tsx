@@ -97,8 +97,37 @@ describe('GlassSheet', () => {
     expect(onClose).not.toHaveBeenCalled(); // still sliding away
     act(() => vi.advanceTimersByTime(SETTLE_MS));
     expect(onClose).toHaveBeenCalledTimes(1);
+    // It closes as it is, off-screen: its styles are only cleared when it next opens.
+    expect(dialog).not.toHaveAttribute('open');
+    expect(dialog.style.transform).toBe(OFF_SCREEN);
+    expect(dialog.style.animation).toBe('none');
+  });
+
+  it('opens clean again after a swipe-close', () => {
+    function Reopenable() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Open</button>
+          <GlassSheet open={open} onClose={() => setOpen(false)} title="Java Jazz">
+            <p>Body text</p>
+          </GlassSheet>
+        </>
+      );
+    }
+    const { container } = render(<Reopenable />);
+    const dialog = container.querySelector('dialog')!;
+    vi.spyOn(dialog, 'getBoundingClientRect').mockReturnValue({
+      height: SHEET_HEIGHT,
+    } as DOMRect);
+    swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60);
+    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    expect(dialog).not.toHaveAttribute('open');
+
+    fireEvent.click(screen.getByText('Open'));
+
+    expect(dialog).toHaveAttribute('open');
     expect(dialog.style.transform).toBe('');
-    // Closed: the open animation is back for the next time it opens.
     expect(dialog.style.animation).toBe('');
   });
 
@@ -120,8 +149,8 @@ describe('GlassSheet', () => {
     expect(transformAtClose).toBe(OFF_SCREEN);
     expect(beforeCommit).toEqual({ transform: OFF_SCREEN, open: true });
     expect(dialog).not.toHaveAttribute('open');
-    expect(dialog.style.transform).toBe('');
-    expect(dialog.style.transition).toBe('');
+    // Closed where it was: nothing about the sheet changes in the frame it closes.
+    expect(dialog.style.transform).toBe(OFF_SCREEN);
   });
 
   it('comes back when the owner does not close it, and can be dragged again', () => {
@@ -171,7 +200,7 @@ describe('GlassSheet', () => {
       expect(transformAtClose).toMatch(/^translate3d\(0, \d+px, 0\)$/);
       expect(transformAtClose).not.toBe(OFF_SCREEN);
       expect(dialog).not.toHaveAttribute('open');
-      expect(dialog.style.transform).toBe('');
+      expect(dialog.style.transform).toBe(transformAtClose);
     } finally {
       vi.unstubAllGlobals();
     }

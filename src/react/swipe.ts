@@ -114,6 +114,10 @@ export function useSwipeToClose(
       sheet.removeAttribute('data-dragging');
     };
 
+    // A swipe-close leaves its inline styles on the sheet (see the cleanup): start clean.
+    resetStyles();
+    sheet.style.animation = '';
+
     /** Animate back to rest, then drop the inline styles. */
     const settleBack = () => {
       sheet.style.transition = `transform ${SETTLE_MS}ms ${SETTLE_EASE}`;
@@ -282,9 +286,12 @@ export function useSwipeToClose(
 
     return () => {
       alive = false;
-      sheet.style.animation = '';
       clearTimer();
-      resetStyles();
+      // Leave the open animation off, and after a swipe-close leave the sheet where it is,
+      // off-screen. Restarting the animation or moving the sheet in the same frame as the
+      // owner closes it is the suspected cause of the dialog backdrop staying painted on iOS
+      // Safari. The next run starts clean (above).
+      if (!closing) resetStyles();
       sheet.removeEventListener('touchstart', onTouchStart);
       sheet.removeEventListener('touchmove', onTouchMove);
       sheet.removeEventListener('touchend', onTouchEnd);
