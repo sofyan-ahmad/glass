@@ -11,6 +11,12 @@ export const MIN_FLICK_PX = 24;
 /** How long the sheet takes to slide away or settle back (ms). */
 export const SETTLE_MS = 220;
 /**
+ * How long after release the owner is asked to close (ms): the slide-away plus a margin, so
+ * the transition has really finished. Closing a dialog while its transform is still moving
+ * is one more thing iOS Safari may get wrong.
+ */
+export const SLIDE_AWAY_MS = SETTLE_MS + 60;
+/**
  * After `onClose`, how long the sheet waits off-screen for its owner to close it (ms). If it
  * is still open by then (the owner kept it, e.g. to ask "discard changes?"), it comes back.
  */
@@ -37,6 +43,9 @@ export function shouldClose({ offset, height, velocity }: ReleaseState): boolean
 /** Controls a press should leave alone: a drag starting on one would steal its tap. */
 const INTERACTIVE =
   'button, a[href], input, select, textarea, label, summary, [contenteditable=""], [contenteditable="true"], [role="button"], [role="slider"], [data-glass-no-drag]';
+
+/** Counts the hook runs per sheet, so a late tidy-up never touches a sheet that is in use again. */
+const runs = new WeakMap<HTMLElement, number>();
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&
@@ -114,7 +123,8 @@ export function useSwipeToClose(
       sheet.removeAttribute('data-dragging');
     };
 
-    // A swipe-close leaves its inline styles on the sheet (see the cleanup): start clean.
+    // Start clean: an earlier run may have left its inline styles (see the cleanup).
+    runs.set(sheet, (runs.get(sheet) ?? 0) + 1);
     resetStyles();
     sheet.style.animation = '';
 
@@ -198,12 +208,15 @@ export function useSwipeToClose(
     const end = () => {
       if (!drag) return;
       const wasActive = drag.active === true;
+      const wasTouch = drag.pointerId === 'touch';
       const offset = Math.max(0, drag.lastY - drag.startY - DRAG_SLOP_PX);
       // A long pause before letting go means the flick is over.
       const velocity = performance.now() - drag.lastT > 100 ? 0 : drag.velocity;
       drag = null;
       if (!wasActive) return;
-      suppressClick = true;
+      // Only a mouse or pen drag ends in a click to swallow. A touch drag does not, and the
+      // flag would then eat the next real activation (e.g. from a screen reader).
+      suppressClick = !wasTouch;
       sheet.removeAttribute('data-dragging');
 
       const close = shouldClose({ offset, height: sheet.getBoundingClientRect().height, velocity });
@@ -222,7 +235,7 @@ export function useSwipeToClose(
       sheet.style.transition = `transform ${SETTLE_MS}ms ${SETTLE_EASE}`;
       sheet.style.transform = 'translate3d(0, 100%, 0)';
       // A timer, not transitionend: that event never fires if nothing moved or the tab hid.
-      timer = setTimeout(() => requestClose(settleBack), SETTLE_MS);
+      timer = setTimeout(() => requestClose(settleBack), SLIDE_AWAY_MS);
     };
 
     const cancel = () => {
@@ -287,11 +300,15 @@ export function useSwipeToClose(
     return () => {
       alive = false;
       clearTimer();
-      // Leave the open animation off, and after a swipe-close leave the sheet where it is,
-      // off-screen. Restarting the animation or moving the sheet in the same frame as the
-      // owner closes it is the suspected cause of the dialog backdrop staying painted on iOS
-      // Safari. The next run starts clean (above).
-      if (!closing) resetStyles();
+      // Never change the sheet in the frame it closes: moving it or restarting its open
+      // animation together with dialog.close() is the suspected cause of the backdrop staying
+      // painted on iOS Safari. Tidy up a moment later, unless the sheet is in use again.
+      const mine = runs.get(sheet);
+      setTimeout(() => {
+        if (runs.get(sheet) !== mine) return;
+        resetStyles();
+        sheet.style.animation = '';
+      }, SLIDE_AWAY_MS);
       sheet.removeEventListener('touchstart', onTouchStart);
       sheet.removeEventListener('touchmove', onTouchMove);
       sheet.removeEventListener('touchend', onTouchEnd);

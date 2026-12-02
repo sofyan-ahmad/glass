@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { GlassSheet } from '../GlassSheet';
-import { REOPEN_AFTER_MS, SETTLE_MS } from '../swipe';
+import { REOPEN_AFTER_MS, SETTLE_MS, SLIDE_AWAY_MS } from '../swipe';
 
 // jsdom has no layout: give the sheet a height so the distance rule can apply.
 const SHEET_HEIGHT = 400;
@@ -95,12 +95,28 @@ describe('GlassSheet', () => {
     const { dialog, onClose } = setup();
     swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60);
     expect(onClose).not.toHaveBeenCalled(); // still sliding away
-    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
     expect(onClose).toHaveBeenCalledTimes(1);
     // It closes as it is, off-screen: its styles are only cleared when it next opens.
     expect(dialog).not.toHaveAttribute('open');
     expect(dialog.style.transform).toBe(OFF_SCREEN);
     expect(dialog.style.animation).toBe('none');
+  });
+
+  it('leaves the sheet untouched in the frame it closes, and tidies up after', () => {
+    const { dialog } = setup();
+    swipe(screen.getByText('Java Jazz'), 100, 150, 5, 120); // short pull: settling back
+    const settling = dialog.style.transition;
+    expect(settling).toContain('transform');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
+
+    expect(dialog).not.toHaveAttribute('open');
+    expect(dialog.style.transition).toBe(settling);
+    expect(dialog.style.animation).toBe('none');
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
+    expect(dialog.style.transition).toBe('');
+    expect(dialog.style.animation).toBe('');
   });
 
   it('opens clean again after a swipe-close', () => {
@@ -121,7 +137,7 @@ describe('GlassSheet', () => {
       height: SHEET_HEIGHT,
     } as DOMRect);
     swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60);
-    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
     expect(dialog).not.toHaveAttribute('open');
 
     fireEvent.click(screen.getByText('Open'));
@@ -141,7 +157,7 @@ describe('GlassSheet', () => {
     swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60);
     let beforeCommit: { transform: string; open: boolean } | undefined;
     act(() => {
-      vi.advanceTimersByTime(SETTLE_MS);
+      vi.advanceTimersByTime(SLIDE_AWAY_MS);
       // onClose has run, but React only commits the close when act exits: the frame where
       // a reset transform would show the sheet at rest.
       beforeCommit = { transform: dialog.style.transform, open: dialog.hasAttribute('open') };
@@ -156,7 +172,7 @@ describe('GlassSheet', () => {
   it('comes back when the owner does not close it, and can be dragged again', () => {
     const { dialog, onClose } = setup({ keepOpen: true });
     swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60);
-    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(dialog).toHaveAttribute('open');
     expect(dialog.style.transform).toBe(OFF_SCREEN); // waiting for the owner
@@ -168,7 +184,7 @@ describe('GlassSheet', () => {
     expect(dialog).not.toHaveAttribute('data-dragging');
 
     swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60);
-    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
@@ -176,10 +192,10 @@ describe('GlassSheet', () => {
     const { dialog, onClose } = setup();
     const title = screen.getByText('Java Jazz');
     swipe(title, 100, 100 + SHEET_HEIGHT / 2, 5, 60);
-    vi.advanceTimersByTime(SETTLE_MS / 2);
+    vi.advanceTimersByTime(SLIDE_AWAY_MS / 2);
     fireEvent.touchStart(title, { touches: [{ clientX: 100, clientY: 300, identifier: 0 }] });
     fireEvent.touchEnd(title, { touches: [] });
-    act(() => vi.advanceTimersByTime(SETTLE_MS / 2));
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS / 2));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(dialog).not.toHaveAttribute('open');
   });
@@ -228,7 +244,7 @@ describe('GlassSheet', () => {
   it('settles back after a short, slow pull', () => {
     const { dialog, onClose } = setup();
     swipe(screen.getByText('Java Jazz'), 100, 150, 5, 120);
-    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
     expect(onClose).not.toHaveBeenCalled();
     expect(dialog).toHaveAttribute('open');
     expect(dialog.style.transform).toBe('');
@@ -239,7 +255,7 @@ describe('GlassSheet', () => {
   it('closes on a quick downward flick', () => {
     const { onClose } = setup();
     swipe(screen.getByText('Java Jazz'), 100, 160, 3, 10);
-    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -248,21 +264,21 @@ describe('GlassSheet', () => {
     const body = screen.getByText('Body text').parentElement!;
     body.scrollTop = 50;
     swipe(screen.getByText('Body text'), 100, 100 + SHEET_HEIGHT, 5, 60);
-    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
     expect(onClose).not.toHaveBeenCalled();
   });
 
   it('drags from the body when it is scrolled to the top', () => {
     const { onClose } = setup();
     swipe(screen.getByText('Body text'), 100, 100 + SHEET_HEIGHT / 2, 5, 60);
-    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('ignores an upward drag', () => {
     const { onClose } = setup();
     swipe(screen.getByText('Java Jazz'), 300, 0, 5, 10);
-    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -278,7 +294,7 @@ describe('GlassSheet', () => {
     const { container, onClose } = setup({ swipeToClose: false });
     expect(container.querySelector('.glass-dialog-grabber')).toBeNull();
     swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT, 5, 60);
-    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -291,7 +307,7 @@ describe('GlassSheet', () => {
     try {
       const { onClose } = setup();
       swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT, 5, 60);
-      act(() => vi.advanceTimersByTime(SETTLE_MS));
+      act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
       expect(onClose).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
