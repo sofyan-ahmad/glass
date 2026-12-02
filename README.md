@@ -13,18 +13,6 @@ Liquid Glass for the web: a translucent material (CSS), React components, and a 
 
 ## Install
 
-The package is on GitHub Packages, private to the `aiconec` org. Add this to the
-project's `.npmrc`:
-
-```ini
-@aiconec:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${GITHUB_PACKAGES_TOKEN}
-```
-
-`GITHUB_PACKAGES_TOKEN` is a GitHub token with `read:packages` (a classic personal access
-token, or a fine-grained one with package read access to the org). Set it in your shell, in
-CI, and as a build secret wherever the app is built (e.g. Railway). Never commit it.
-
 ```sh
 pnpm add @aiconec/glass
 ```
@@ -137,4 +125,8 @@ pnpm typecheck
 pnpm build       # dist/
 ```
 
-Release: bump `version`, then `pnpm publish` (needs a token with `write:packages`).
+Release: bump `version`, then `npm publish` (needs an npm token that can publish).
+
+## License
+
+MIT
