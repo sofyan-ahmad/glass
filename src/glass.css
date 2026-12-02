@@ -1,0 +1,699 @@
+/*
+ * @aiconec/glass: Liquid Glass material
+ * ---------------------------------------------------------------------------
+ * A translucent, light-bending material inspired by Apple's Liquid Glass:
+ *   - backdrop blur + saturation boost so content behind the layer glows through
+ *   - a specular rim (bright top edge that fades) drawn as a masked gradient ring,
+ *     so it follows any border-radius
+ *   - a near-invisible sheen, soft depth shadows and a gentle spring on press
+ *
+ * Every visual decision is a CSS custom property (--lg-*). Override any of them on
+ * :root (or on an element) to retune the material without touching components.
+ *
+ * Cascade: everything lives in cascade layers, in Tailwind v4's order. Tailwind
+ * utilities (layer `utilities`) therefore always beat these classes, and any unlayered
+ * CSS of yours beats both. The order is declared here as well, so it holds even when
+ * this file is imported before Tailwind, or in a project without Tailwind.
+ *
+ * Accessibility (bottom of file):
+ *   - no backdrop-filter support      → denser fill
+ *   - prefers-reduced-transparency    → near-opaque fill, no blur
+ *   - prefers-contrast: more          → solid edges, no sheen
+ *   - prefers-reduced-motion          → no lift, press or slide animations
+ */
+
+@layer theme, base, components, utilities;
+
+/* ── Tokens ───────────────────────────────────────────────────────────── */
+@layer base {
+  :root {
+    /* Accent colours. Fall back to the --color-primary / --color-secondary that many apps
+       already set; set --lg-accent directly to use something else. */
+    --lg-accent: var(--color-primary, #0a84ff);
+    --lg-accent-strong: var(--color-primary-dark, #0060df);
+    --lg-accent-2: var(--color-secondary, #5e5ce6);
+    --lg-accent-2-strong: var(--color-secondary-dark, #4b49c9);
+    --lg-danger: #ff3b30; /* iOS system red */
+    --lg-danger-strong: #e5352b;
+
+    /* Theme-aware neutrals as RGB triplets, so `rgb(var(--lg-c-ink) / 0.5)` works.
+       tailwind.css maps them to `lg-*` colours. Redefine them for dark mode. */
+    --lg-c-canvas: 245 245 247;
+    --lg-c-paper: 255 255 255;
+    --lg-c-raised: 255 255 255;
+    --lg-c-ink: 29 29 31;
+    --lg-c-ink-2: 110 110 115;
+    --lg-c-ink-3: 160 160 166;
+    --lg-c-line: 0 0 0;
+
+    /* Material */
+    --lg-blur: 24px;
+    --lg-blur-thin: 12px;
+    --lg-blur-thick: 40px;
+    --lg-saturate: 180%;
+
+    /* Light glass (over light or colourful content) */
+    --lg-light-fill: rgba(255, 255, 255, 0.66);
+    --lg-light-fill-hover: rgba(255, 255, 255, 0.8);
+    --lg-light-text: #0b1220;
+    --lg-light-rim: rgba(255, 255, 255, 0.8);
+    --lg-light-rim-low: rgba(255, 255, 255, 0);
+    --lg-light-edge: rgba(15, 23, 42, 0.06);
+
+    /* Dark glass (over dark or photographic content) */
+    --lg-dark-fill: rgba(30, 30, 34, 0.5);
+    --lg-dark-fill-hover: rgba(44, 44, 50, 0.58);
+    --lg-dark-text: #ffffff;
+    --lg-dark-rim: rgba(255, 255, 255, 0.16);
+    --lg-dark-rim-low: rgba(255, 255, 255, 0);
+    --lg-dark-edge: rgba(255, 255, 255, 0.08);
+
+    /* Clear glass (minimal tint, floating over media) */
+    --lg-clear-fill: rgba(255, 255, 255, 0.1);
+    --lg-clear-fill-hover: rgba(255, 255, 255, 0.18);
+
+    /* Sheen: deliberately near-invisible. A visible gloss band reads as 2009-era Aero;
+       modern glass is flat and lit only at the edge. */
+    --lg-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 30%);
+    --lg-sheen-dark: none;
+
+    /* Depth: one large, faint, diffuse shadow, no hard contact shadows. */
+    --lg-shadow-sm: 0 2px 12px rgba(15, 23, 42, 0.05);
+    --lg-shadow-md: 0 8px 32px rgba(15, 23, 42, 0.08);
+    --lg-shadow-lg: 0 16px 48px rgba(15, 23, 42, 0.12);
+    --lg-shadow-dark: 0 12px 40px rgba(0, 0, 0, 0.35);
+
+    /* Shape: soft, not bubbly. */
+    --lg-radius-sm: 10px;
+    --lg-radius-md: 14px;
+    --lg-radius-lg: 16px;
+    --lg-radius-xl: 20px;
+    --lg-radius-sheet: 20px;
+
+    /* Motion: a gentle settle, not a bouncy overshoot. */
+    --lg-ease-spring: cubic-bezier(0.32, 1.2, 0.5, 1);
+    --lg-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --lg-duration: 380ms;
+    --lg-duration-fast: 180ms;
+
+    /* Overlays */
+    --lg-scrim: rgba(0, 0, 0, 0.4);
+    --lg-sheet-fill: rgb(var(--lg-c-paper));
+    --lg-sheet-max-height: 85dvh;
+    --lg-sheet-max-width: 640px;
+  }
+
+  /* Fallbacks that change tokens. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    :root {
+      --lg-light-fill: rgba(255, 255, 255, 0.92);
+      --lg-light-fill-hover: rgba(255, 255, 255, 0.98);
+      --lg-dark-fill: rgba(16, 16, 20, 0.9);
+      --lg-dark-fill-hover: rgba(28, 28, 34, 0.94);
+      --lg-clear-fill: rgba(16, 16, 20, 0.6);
+      --lg-clear-fill-hover: rgba(16, 16, 20, 0.7);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    :root {
+      --lg-light-fill: rgba(255, 255, 255, 0.97);
+      --lg-light-fill-hover: #ffffff;
+      --lg-dark-fill: rgba(18, 18, 22, 0.97);
+      --lg-dark-fill-hover: #1c1c22;
+      --lg-clear-fill: rgba(18, 18, 22, 0.85);
+      --lg-clear-fill-hover: rgba(18, 18, 22, 0.92);
+      --lg-blur: 0px;
+      --lg-blur-thin: 0px;
+      --lg-blur-thick: 0px;
+      --lg-saturate: 100%;
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    :root {
+      --lg-light-edge: rgba(15, 23, 42, 0.45);
+      --lg-dark-edge: rgba(255, 255, 255, 0.55);
+      --lg-sheen: none;
+      --lg-sheen-dark: none;
+    }
+  }
+}
+
+@layer components {
+  /* ── Base material ──────────────────────────────────────────────────── */
+  /* Every class in this list is a glass surface; the composites below add to it. */
+  :where(.glass, .glass-btn, .glass-menu, .glass-sheet, .glass-chip) {
+    --lg-fill: var(--lg-light-fill);
+    --lg-fill-hover: var(--lg-light-fill-hover);
+    --lg-rim: var(--lg-light-rim);
+    --lg-rim-low: var(--lg-light-rim-low);
+    --lg-edge: var(--lg-light-edge);
+    --lg-shadow: var(--lg-shadow-md);
+    --lg-surface-sheen: var(--lg-sheen);
+    --lg-surface-blur: var(--lg-blur);
+  }
+
+  .glass,
+  .glass-btn,
+  .glass-menu,
+  .glass-sheet,
+  .glass-chip {
+    position: relative;
+    isolation: isolate;
+    color: var(--lg-light-text);
+    background-color: var(--lg-fill);
+    background-image: var(--lg-surface-sheen);
+    border-radius: var(--lg-radius-md);
+    box-shadow:
+      inset 0 0 0 1px var(--lg-edge),
+      var(--lg-shadow);
+    -webkit-backdrop-filter: blur(var(--lg-surface-blur)) saturate(var(--lg-saturate));
+    backdrop-filter: blur(var(--lg-surface-blur)) saturate(var(--lg-saturate));
+  }
+
+  /* Specular rim: a 1px gradient ring that follows the border radius. Light catches the
+     top edge only, then fades. */
+  :is(.glass, .glass-btn, .glass-menu, .glass-sheet, .glass-chip)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(180deg, var(--lg-rim) 0%, var(--lg-rim-low) 40%);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+  }
+
+  /* ── Interaction ────────────────────────────────────────────────────── */
+  .glass-interactive,
+  .glass-btn {
+    cursor: pointer;
+    transition:
+      transform var(--lg-duration) var(--lg-ease-spring),
+      background-color var(--lg-duration-fast) ease,
+      box-shadow var(--lg-duration) var(--lg-ease-out);
+  }
+
+  :is(.glass-interactive, .glass-btn):hover {
+    background-color: var(--lg-fill-hover);
+  }
+
+  :is(.glass-interactive, .glass-btn):active {
+    transform: scale(0.97);
+    transition-duration: var(--lg-duration-fast);
+  }
+
+  :is(.glass-interactive, .glass-btn):focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--lg-accent) 70%, white);
+    outline-offset: 2px;
+  }
+
+  /* Cards that float up on hover. */
+  .glass-lift {
+    transition:
+      transform var(--lg-duration) var(--lg-ease-spring),
+      box-shadow var(--lg-duration) var(--lg-ease-out),
+      background-color var(--lg-duration-fast) ease;
+  }
+
+  .glass-lift:hover {
+    --lg-shadow: var(--lg-shadow-lg);
+    transform: translateY(-4px);
+  }
+
+  /* ── Composite components ───────────────────────────────────────────── */
+
+  /* Buttons: small radius, interactive, 44px touch target. */
+  .glass-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.625rem 1.25rem;
+    border-radius: var(--lg-radius-sm);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+  }
+
+  .glass-btn-sm {
+    padding: 0.375rem 0.875rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+
+  .glass-btn-lg {
+    padding: 0.875rem 1.75rem;
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+
+  .glass-block {
+    width: 100%;
+  }
+
+  .glass-btn:disabled,
+  .glass-btn[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.5;
+    transform: none;
+  }
+
+  /* Popover / dropdown menus: thick, large radius, dense enough that saturated content
+     (badges, red buttons) doesn't read through. */
+  .glass-menu {
+    --lg-surface-blur: var(--lg-blur-thick);
+    --lg-shadow: var(--lg-shadow-lg);
+    --lg-fill: rgba(250, 250, 252, 0.86);
+    padding: 0.375rem;
+    border-radius: var(--lg-radius-lg);
+    animation: lg-pop var(--lg-duration) var(--lg-ease-spring) both;
+    transform-origin: top right;
+  }
+
+  .glass-menu-item {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.875rem;
+    border-radius: 0.75rem;
+    text-align: left;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    transition:
+      background-color var(--lg-duration-fast) ease,
+      transform var(--lg-duration-fast) ease;
+  }
+
+  .glass-menu-item:hover,
+  .glass-menu-item:focus-visible {
+    background-color: rgba(15, 23, 42, 0.06);
+    outline: none;
+  }
+
+  .glass-menu-item:active {
+    transform: scale(0.985);
+  }
+
+  .glass-menu-separator {
+    height: 1px;
+    margin: 0.25rem 0.5rem;
+    background: linear-gradient(90deg, transparent, rgba(15, 23, 42, 0.1), transparent);
+  }
+
+  /* Modal surface + scrim (for overlays you position yourself; see .glass-dialog for the
+     native <dialog> sheet). */
+  .glass-scrim {
+    background-color: var(--lg-scrim);
+    /* Fade the colour, not opacity: an opacity animation would make the scrim a backdrop
+       root and stop the sheet inside it from blurring the page. */
+    animation: lg-scrim-in var(--lg-duration-fast) ease;
+  }
+
+  .glass-sheet {
+    --lg-surface-blur: var(--lg-blur-thick);
+    --lg-shadow: var(--lg-shadow-lg);
+    --lg-fill: rgba(255, 255, 255, 0.9);
+    border-radius: var(--lg-radius-xl);
+    animation: lg-sheet-in var(--lg-duration) var(--lg-ease-spring) both;
+  }
+
+  /* Inputs */
+  .glass-input {
+    width: 100%;
+    padding: 0.625rem 1rem;
+    border-radius: 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: #111827;
+    background-color: rgba(255, 255, 255, 0.55);
+    box-shadow:
+      inset 0 1px 2px rgba(15, 23, 42, 0.08),
+      inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+    -webkit-backdrop-filter: blur(var(--lg-blur-thin));
+    backdrop-filter: blur(var(--lg-blur-thin));
+    transition:
+      background-color var(--lg-duration-fast) ease,
+      box-shadow var(--lg-duration-fast) ease;
+  }
+
+  .glass-input::placeholder {
+    color: #6b7280;
+  }
+
+  .glass-input:focus {
+    outline: none;
+    background-color: rgba(255, 255, 255, 0.85);
+    box-shadow:
+      inset 0 0 0 1.5px color-mix(in srgb, var(--lg-accent) 70%, transparent),
+      0 0 0 4px color-mix(in srgb, var(--lg-accent) 16%, transparent);
+  }
+
+  /* Small chip / badge: thin, pill. */
+  .glass-chip {
+    --lg-surface-blur: var(--lg-blur-thin);
+    --lg-shadow: var(--lg-shadow-sm);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+  }
+
+  /* ── Tones ──────────────────────────────────────────────────────────── */
+  .glass-dark {
+    --lg-fill: var(--lg-dark-fill);
+    --lg-fill-hover: var(--lg-dark-fill-hover);
+    --lg-rim: var(--lg-dark-rim);
+    --lg-rim-low: var(--lg-dark-rim-low);
+    --lg-edge: var(--lg-dark-edge);
+    --lg-shadow: var(--lg-shadow-dark);
+    --lg-surface-sheen: var(--lg-sheen-dark);
+    color: var(--lg-dark-text);
+  }
+
+  .glass-dark .glass-menu-item:hover,
+  .glass-dark .glass-menu-item:focus-visible {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .glass-dark .glass-menu-separator {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+  }
+
+  .glass-clear {
+    --lg-fill: var(--lg-clear-fill);
+    --lg-fill-hover: var(--lg-clear-fill-hover);
+    --lg-rim: rgba(255, 255, 255, 0.6);
+    --lg-rim-low: rgba(255, 255, 255, 0.12);
+    --lg-edge: rgba(255, 255, 255, 0.08);
+    --lg-shadow: var(--lg-shadow-sm);
+    color: #fff;
+  }
+
+  /* Solid tones for primary actions. */
+  .glass-tinted,
+  .glass-tinted-secondary,
+  .glass-danger {
+    --lg-rim: rgba(255, 255, 255, 0.28);
+    --lg-rim-low: rgba(255, 255, 255, 0);
+    --lg-edge: transparent;
+    --lg-shadow: 0 0 #0000;
+    --lg-surface-sheen: none;
+    color: #fff;
+  }
+
+  .glass-tinted {
+    --lg-fill: var(--lg-accent);
+    --lg-fill-hover: var(--lg-accent-strong);
+  }
+
+  .glass-tinted-secondary {
+    --lg-fill: var(--lg-accent-2);
+    --lg-fill-hover: var(--lg-accent-2-strong);
+  }
+
+  .glass-danger {
+    --lg-fill: var(--lg-danger);
+    --lg-fill-hover: var(--lg-danger-strong);
+  }
+
+  /* ── Thickness ──────────────────────────────────────────────────────── */
+  .glass-thin {
+    --lg-surface-blur: var(--lg-blur-thin);
+    --lg-shadow: var(--lg-shadow-sm);
+  }
+
+  .glass-thick {
+    --lg-surface-blur: var(--lg-blur-thick);
+    --lg-shadow: var(--lg-shadow-lg);
+  }
+
+  .glass-flat {
+    --lg-shadow: 0 0 #0000;
+  }
+
+  /* ── Shape ──────────────────────────────────────────────────────────── */
+  .glass-sm {
+    border-radius: var(--lg-radius-sm);
+  }
+
+  .glass-lg {
+    border-radius: var(--lg-radius-lg);
+  }
+
+  .glass-xl {
+    border-radius: var(--lg-radius-xl);
+  }
+
+  .glass-pill {
+    border-radius: 9999px;
+  }
+
+  /* Denser fills for floating overlays in dark mode. */
+  .glass-menu.glass-dark {
+    --lg-fill: rgba(20, 20, 24, 0.9);
+  }
+
+  .glass-sheet.glass-dark {
+    --lg-fill: rgba(20, 20, 24, 0.8);
+  }
+
+  /* ── Backgrounds ────────────────────────────────────────────────────── */
+  /* Page backgrounds behind glass: flat and neutral. */
+  .glass-canvas {
+    background-color: rgb(var(--lg-c-canvas));
+  }
+
+  /* Chromium-only refraction: <GlassFilter /> sets data-lg-refract on <html> when the
+     browser supports SVG filters inside backdrop-filter. Elsewhere this is a no-op. */
+  [data-lg-refract] .glass-refract {
+    -webkit-backdrop-filter: url(#lg-refract) blur(var(--lg-surface-blur))
+      saturate(var(--lg-saturate));
+    backdrop-filter: url(#lg-refract) blur(var(--lg-surface-blur)) saturate(var(--lg-saturate));
+  }
+
+  /* ── Dialog sheet (<GlassSheet />, or a <dialog class="glass-dialog">) ──── */
+  /* Centred card from 640px up; a bottom sheet on phones. The header and grabber drag the
+     sheet; the body scrolls. */
+  dialog.glass-dialog {
+    width: 100%;
+    max-width: var(--lg-sheet-max-width);
+    max-height: 80dvh;
+    margin: auto;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    border-radius: var(--lg-radius-xl);
+    color: rgb(var(--lg-c-ink));
+    background-color: var(--lg-sheet-fill);
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--lg-c-line) / 0.1),
+      var(--lg-shadow-lg);
+    overscroll-behavior: contain;
+  }
+
+  dialog.glass-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dialog.glass-dialog:focus {
+    outline: none;
+  }
+
+  dialog.glass-dialog::backdrop {
+    background-color: var(--lg-scrim);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .glass-dialog-grabber {
+    display: none;
+  }
+
+  .glass-dialog-header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid rgb(var(--lg-c-line) / 0.08);
+  }
+
+  .glass-dialog-heading {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .glass-dialog-eyebrow {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1rem;
+    color: rgb(var(--lg-c-ink-2));
+  }
+
+  .glass-dialog-title {
+    margin: 0.25rem 0 0;
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+    font-weight: 600;
+    color: rgb(var(--lg-c-ink));
+  }
+
+  .glass-dialog-close {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    color: rgb(var(--lg-c-ink-2));
+    background-color: rgb(var(--lg-c-line) / 0.05);
+    cursor: pointer;
+    transition: background-color var(--lg-duration-fast) ease;
+  }
+
+  .glass-dialog-close:hover {
+    background-color: rgb(var(--lg-c-line) / 0.1);
+  }
+
+  .glass-dialog-close:focus-visible {
+    outline: 2px solid var(--lg-accent);
+    outline-offset: 2px;
+  }
+
+  /* flex-auto, not flex-1: Safari resolves a 0% basis to zero in this auto-height column
+     dialog and collapses the body (WebKit bug 281973). */
+  .glass-dialog-body {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1.25rem 1.5rem;
+  }
+
+  .glass-dialog-footer {
+    flex-shrink: 0;
+    padding: 1rem 1.5rem;
+    border-top: 1px solid rgb(var(--lg-c-line) / 0.08);
+  }
+
+  @media (max-width: 639.98px) {
+    dialog.glass-dialog[open] {
+      max-width: none;
+      max-height: var(--lg-sheet-max-height);
+      margin: auto 0 0;
+      border-radius: var(--lg-radius-sheet) var(--lg-radius-sheet) 0 0;
+      /* Slides up on open. A keyframe animation, not a transition from @starting-style:
+         iOS Safari could leave that transition stuck part way. */
+      animation: lg-dialog-up 0.28s var(--lg-ease-out);
+    }
+
+    /* The grabber: a visible hint that the sheet can be pulled down. */
+    .glass-dialog-grabber {
+      display: block;
+      flex-shrink: 0;
+      padding: 6px 0 0;
+      touch-action: none;
+    }
+
+    .glass-dialog-grabber::after {
+      content: '';
+      display: block;
+      width: 36px;
+      height: 5px;
+      margin: 0 auto;
+      border-radius: 9999px;
+      background-color: rgb(var(--lg-c-line) / 0.2);
+    }
+
+    .glass-dialog-header {
+      padding-top: 0.5rem;
+    }
+
+    /* Clear the home indicator under the last line. */
+    .glass-dialog-body:last-child,
+    .glass-dialog-footer {
+      padding-bottom: max(env(safe-area-inset-bottom), 20px);
+    }
+  }
+
+  /* While a finger drags the sheet, it follows exactly (no easing). */
+  dialog.glass-dialog[data-dragging] {
+    animation: none;
+    transition: none;
+    user-select: none;
+  }
+
+  /* ── Keyframes ──────────────────────────────────────────────────────── */
+  /* Pop-ins animate transform only: an element with opacity < 1 can't sample its
+     backdrop in Chromium, so fading would show unblurred content until it settles. */
+  @keyframes lg-pop {
+    from {
+      transform: scale(0.92) translateY(-6px);
+    }
+    to {
+      transform: scale(1) translateY(0);
+    }
+  }
+
+  @keyframes lg-sheet-in {
+    from {
+      transform: scale(0.94) translateY(12px);
+    }
+    to {
+      transform: scale(1) translateY(0);
+    }
+  }
+
+  @keyframes lg-dialog-up {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  @keyframes lg-scrim-in {
+    from {
+      background-color: transparent;
+    }
+  }
+
+  /* ── Reduced motion (last, so it wins over everything above) ────────── */
+  @media (prefers-reduced-motion: reduce) {
+    .glass-btn,
+    .glass-interactive,
+    .glass-lift,
+    .glass-menu,
+    .glass-menu-item,
+    .glass-sheet,
+    .glass-scrim,
+    dialog.glass-dialog[open] {
+      animation: none;
+      transition: none;
+    }
+
+    :is(.glass-interactive, .glass-btn):active,
+    .glass-menu-item:active,
+    .glass-lift:hover {
+      transform: none;
+    }
+  }
+}

@@ -1,0 +1,21 @@
+/*
+ * @aiconec/glass for Tailwind CSS v4. Import it after Tailwind:
+ *
+ *   @import 'tailwindcss';
+ *   @import '@aiconec/glass/tailwind.css';
+ *
+ * It brings in the material (glass.css) and adds theme-aware `lg-*` colours that take an
+ * opacity modifier: bg-lg-paper, text-lg-ink-2, border-lg-line/10, ...
+ */
+@import './glass.css';
+
+@theme inline {
+  --color-lg-canvas: rgb(var(--lg-c-canvas));
+  --color-lg-paper: rgb(var(--lg-c-paper));
+  --color-lg-raised: rgb(var(--lg-c-raised));
+  --color-lg-ink: rgb(var(--lg-c-ink));
+  --color-lg-ink-2: rgb(var(--lg-c-ink-2));
+  --color-lg-ink-3: rgb(var(--lg-c-ink-3));
+  --color-lg-line: rgb(var(--lg-c-line));
+  --color-lg-accent: var(--lg-accent);
+}

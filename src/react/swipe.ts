@@ -1,0 +1,237 @@
+import { useEffect, useRef, type RefObject } from 'react';
+
+/** Movement (px) before a press counts as a drag, so taps and small jitters stay taps. */
+export const DRAG_SLOP_PX = 8;
+/** Pull further than this share of the sheet's height and it closes on release. */
+export const CLOSE_DISTANCE_RATIO = 0.25;
+/** Or flick downward at least this fast (px per ms), however short the pull. */
+export const CLOSE_VELOCITY = 0.5;
+/** A flick only counts once the sheet has moved this far, so a twitch doesn't close it. */
+export const MIN_FLICK_PX = 24;
+/** How long the sheet takes to slide away or settle back (ms). */
+export const SETTLE_MS = 220;
+
+export interface ReleaseState {
+  /** How far the sheet is pulled down (px). */
+  offset: number;
+  /** The sheet's height (px). */
+  height: number;
+  /** Downward speed at release (px per ms; negative means moving up). */
+  velocity: number;
+}
+
+/** Whether a released drag should close the sheet or let it settle back. */
+export function shouldClose({ offset, height, velocity }: ReleaseState): boolean {
+  if (offset <= 0) return false;
+  if (height > 0 && offset >= height * CLOSE_DISTANCE_RATIO) return true;
+  return velocity >= CLOSE_VELOCITY && offset >= MIN_FLICK_PX;
+}
+
+/** Controls a press should leave alone: a drag starting on one would steal its tap. */
+const INTERACTIVE =
+  'button, a[href], input, select, textarea, label, summary, [contenteditable=""], [contenteditable="true"], [role="button"], [role="slider"], [data-glass-no-drag]';
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export interface SwipeToCloseOptions {
+  /** Turn the gesture on or off (e.g. only while open, only in the bottom-sheet layout). */
+  enabled: boolean;
+  /** The scrolling part of the sheet. A press there drags only while it is scrolled to the top. */
+  scrollRef?: RefObject<HTMLElement | null>;
+  /** Called once the sheet has slid away. */
+  onClose: () => void;
+  /** Media query for when the gesture applies. Default: the phone bottom-sheet layout. */
+  media?: string;
+}
+
+interface Drag {
+  pointerId: number | 'touch';
+  startX: number;
+  startY: number;
+  lastY: number;
+  lastT: number;
+  velocity: number;
+  /** Null until the press has moved past the slop and we know whether it is our drag. */
+  active: boolean | null;
+}
+
+/**
+ * Pull-down-to-close for a sheet. Touch uses touch events, because a pointer-events drag
+ * over scrollable content is cancelled by the browser as soon as it starts to pan; with
+ * a non-passive touchmove we can stop that pan once the drag is ours. Mouse and pen use
+ * pointer events. The sheet follows the finger via an inline transform and either slides
+ * away (then `onClose`) or settles back.
+ */
+export function useSwipeToClose(
+  sheetRef: RefObject<HTMLElement | null>,
+  { enabled, scrollRef, onClose, media = '(max-width: 639.98px)' }: SwipeToCloseOptions,
+): void {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    if (!enabled || !sheet) return;
+
+    let drag: Drag | null = null;
+    let suppressClick = false;
+    let settleTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const applies = () =>
+      typeof window.matchMedia !== 'function' || window.matchMedia(media).matches;
+
+    const resetStyles = () => {
+      sheet.style.transform = '';
+      sheet.style.transition = '';
+      sheet.removeAttribute('data-dragging');
+    };
+
+    const begin = (id: Drag['pointerId'], x: number, y: number, target: EventTarget | null) => {
+      if (drag || !applies()) return;
+      const el = target instanceof Element ? target : null;
+      if (!el || !sheet.contains(el) || el.closest(INTERACTIVE)) return;
+      const scroller = scrollRef?.current;
+      if (scroller && scroller.contains(el) && scroller.scrollTop > 0) return;
+      // Text selected inside the body: the press is probably adjusting it.
+      if (scroller?.contains(el) && !window.getSelection()?.isCollapsed) return;
+      clearTimeout(settleTimer);
+      drag = {
+        pointerId: id,
+        startX: x,
+        startY: y,
+        lastY: y,
+        lastT: performance.now(),
+        velocity: 0,
+        active: null,
+      };
+    };
+
+    /** Returns true while the move belongs to the drag (so the caller can stop scrolling). */
+    const move = (x: number, y: number): boolean => {
+      if (!drag) return false;
+      const dy = y - drag.startY;
+      const dx = x - drag.startX;
+      if (drag.active === null) {
+        if (Math.abs(dy) < DRAG_SLOP_PX && Math.abs(dx) < DRAG_SLOP_PX) return false;
+        // Upward or sideways: a scroll or a swipe for something else. Let it go.
+        if (dy <= 0 || Math.abs(dx) > Math.abs(dy)) {
+          drag = null;
+          return false;
+        }
+        drag.active = true;
+        sheet.setAttribute('data-dragging', '');
+        sheet.style.transition = 'none';
+      }
+      const now = performance.now();
+      const dt = now - drag.lastT;
+      if (dt > 0) drag.velocity = (y - drag.lastY) / dt;
+      drag.lastY = y;
+      drag.lastT = now;
+      sheet.style.transform = `translate3d(0, ${Math.max(0, dy - DRAG_SLOP_PX)}px, 0)`;
+      return true;
+    };
+
+    const end = () => {
+      if (!drag) return;
+      const wasActive = drag.active === true;
+      const offset = Math.max(0, drag.lastY - drag.startY - DRAG_SLOP_PX);
+      // A long pause before letting go means the flick is over.
+      const velocity = performance.now() - drag.lastT > 100 ? 0 : drag.velocity;
+      drag = null;
+      if (!wasActive) return;
+      suppressClick = true;
+      sheet.removeAttribute('data-dragging');
+
+      const close = shouldClose({ offset, height: sheet.getBoundingClientRect().height, velocity });
+      if (prefersReducedMotion()) {
+        resetStyles();
+        if (close) onCloseRef.current();
+        return;
+      }
+      sheet.style.transition = `transform ${SETTLE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      sheet.style.transform = close ? 'translate3d(0, 100%, 0)' : '';
+      // A timer, not transitionend: that event never fires if nothing moved or the tab hid.
+      settleTimer = setTimeout(() => {
+        if (close) onCloseRef.current();
+        resetStyles();
+      }, SETTLE_MS);
+    };
+
+    const cancel = () => {
+      const wasActive = drag?.active === true;
+      drag = null;
+      if (wasActive) resetStyles();
+    };
+
+    // Touch
+    const onTouchStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (e.touches.length !== 1 || !t) return cancel();
+      begin('touch', t.clientX, t.clientY, e.target);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!t || drag?.pointerId !== 'touch') return;
+      if (move(t.clientX, t.clientY) && e.cancelable) e.preventDefault();
+    };
+    const onTouchEnd = () => {
+      if (drag?.pointerId === 'touch') end();
+    };
+
+    // Mouse and pen (touch is handled above)
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' || e.button !== 0) return;
+      begin(e.pointerId, e.clientX, e.clientY, e.target);
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (drag?.pointerId !== e.pointerId) return;
+      if (move(e.clientX, e.clientY)) e.preventDefault();
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (drag?.pointerId === e.pointerId) end();
+    };
+    const onPointerCancel = (e: PointerEvent) => {
+      if (drag?.pointerId === e.pointerId) cancel();
+    };
+
+    // A mouse drag ends with a click on whatever is under it; that click must not count.
+    const onClickCapture = (e: MouseEvent) => {
+      if (!suppressClick) return;
+      suppressClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const clearSuppress = () => {
+      suppressClick = false;
+    };
+
+    sheet.addEventListener('touchstart', onTouchStart, { passive: true });
+    sheet.addEventListener('touchmove', onTouchMove, { passive: false });
+    sheet.addEventListener('touchend', onTouchEnd);
+    sheet.addEventListener('touchcancel', cancel);
+    sheet.addEventListener('pointerdown', onPointerDown);
+    sheet.addEventListener('click', onClickCapture, true);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+    window.addEventListener('pointerdown', clearSuppress, true);
+
+    return () => {
+      clearTimeout(settleTimer);
+      resetStyles();
+      sheet.removeEventListener('touchstart', onTouchStart);
+      sheet.removeEventListener('touchmove', onTouchMove);
+      sheet.removeEventListener('touchend', onTouchEnd);
+      sheet.removeEventListener('touchcancel', cancel);
+      sheet.removeEventListener('pointerdown', onPointerDown);
+      sheet.removeEventListener('click', onClickCapture, true);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+      window.removeEventListener('pointerdown', clearSuppress, true);
+    };
+  }, [enabled, media, scrollRef, sheetRef]);
+}
