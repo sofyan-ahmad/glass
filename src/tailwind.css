@@ -1,8 +1,8 @@
 /*
- * @aiconec/glass for Tailwind CSS v4. Import it after Tailwind:
+ * @sofyan/glass for Tailwind CSS v4. Import it after Tailwind:
  *
  *   @import 'tailwindcss';
- *   @import '@aiconec/glass/tailwind.css';
+ *   @import '@sofyan/glass/tailwind.css';
  *
  * It brings in the material (glass.css) and adds theme-aware `lg-*` colours that take an
  * opacity modifier: bg-lg-paper, text-lg-ink-2, border-lg-line/10, ...

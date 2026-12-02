@@ -1,4 +1,4 @@
-# @aiconec/glass
+# @sofyan/glass
 
 Liquid Glass for the web: a translucent material (CSS), React components, and a native
 `<dialog>` sheet that closes with a swipe down on phones.
@@ -14,7 +14,7 @@ Liquid Glass for the web: a translucent material (CSS), React components, and a 
 ## Install
 
 ```sh
-pnpm add @aiconec/glass
+pnpm add @sofyan/glass
 ```
 
 ## CSS
@@ -24,13 +24,13 @@ With Tailwind v4, import it after Tailwind. This adds the material and the `lg-*
 
 ```css
 @import 'tailwindcss';
-@import '@aiconec/glass/tailwind.css';
+@import '@sofyan/glass/tailwind.css';
 ```
 
 Without Tailwind:
 
 ```css
-@import '@aiconec/glass/glass.css';
+@import '@sofyan/glass/glass.css';
 ```
 
 ### Classes
@@ -74,7 +74,7 @@ See the top of [`src/glass.css`](src/glass.css) for the full list.
 ## React
 
 ```tsx
-import { Glass, GlassButton, GlassSheet } from '@aiconec/glass/react';
+import { Glass, GlassButton, GlassSheet } from '@sofyan/glass/react';
 
 <Glass as="nav" tone="dark" shape="pill">…</Glass>
 

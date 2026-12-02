@@ -1,5 +1,5 @@
 {
-  "name": "@aiconec/glass",
+  "name": "@sofyan/glass",
   "version": "0.1.0",
   "description": "Liquid Glass material for the web: CSS (Tailwind v4 friendly) and React components, including a swipe-to-close sheet.",
   "license": "MIT",
