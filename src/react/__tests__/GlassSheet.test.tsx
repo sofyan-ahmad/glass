@@ -1,12 +1,20 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { GlassSheet } from '../GlassSheet';
-import { SETTLE_MS } from '../swipe';
+import { REOPEN_AFTER_MS, SETTLE_MS } from '../swipe';
 
 // jsdom has no layout: give the sheet a height so the distance rule can apply.
 const SHEET_HEIGHT = 400;
+const OFF_SCREEN = 'translate3d(0, 100%, 0)';
 
-function setup(props: { swipeToClose?: boolean; onClose?: () => void } = {}) {
+function setup(
+  props: {
+    swipeToClose?: boolean;
+    onClose?: () => void;
+    /** The owner ignores onClose (e.g. it asks "discard changes?" first). */
+    keepOpen?: boolean;
+  } = {},
+) {
   const onClose = props.onClose ?? vi.fn();
   function Harness() {
     const [open, setOpen] = useState(true);
@@ -15,7 +23,7 @@ function setup(props: { swipeToClose?: boolean; onClose?: () => void } = {}) {
         open={open}
         onClose={() => {
           onClose();
-          setOpen(false);
+          if (!props.keepOpen) setOpen(false);
         }}
         title="Java Jazz"
         eyebrow="About event"
@@ -90,6 +98,100 @@ describe('GlassSheet', () => {
     act(() => vi.advanceTimersByTime(SETTLE_MS));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(dialog.style.transform).toBe('');
+  });
+
+  it('stays off-screen until the close is committed, so it never flashes at rest', () => {
+    let transformAtClose: string | undefined;
+    const { dialog } = setup({
+      onClose: () => {
+        transformAtClose = document.querySelector('dialog')!.style.transform;
+      },
+    });
+    swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60);
+    let beforeCommit: { transform: string; open: boolean } | undefined;
+    act(() => {
+      vi.advanceTimersByTime(SETTLE_MS);
+      // onClose has run, but React only commits the close when act exits: the frame where
+      // a reset transform would show the sheet at rest.
+      beforeCommit = { transform: dialog.style.transform, open: dialog.hasAttribute('open') };
+    });
+    expect(transformAtClose).toBe(OFF_SCREEN);
+    expect(beforeCommit).toEqual({ transform: OFF_SCREEN, open: true });
+    expect(dialog).not.toHaveAttribute('open');
+    expect(dialog.style.transform).toBe('');
+    expect(dialog.style.transition).toBe('');
+  });
+
+  it('comes back when the owner does not close it, and can be dragged again', () => {
+    const { dialog, onClose } = setup({ keepOpen: true });
+    swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60);
+    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(dialog).toHaveAttribute('open');
+    expect(dialog.style.transform).toBe(OFF_SCREEN); // waiting for the owner
+
+    act(() => vi.advanceTimersByTime(REOPEN_AFTER_MS + SETTLE_MS));
+    expect(dialog).toHaveAttribute('open');
+    expect(dialog.style.transform).toBe('');
+    expect(dialog.style.transition).toBe('');
+    expect(dialog).not.toHaveAttribute('data-dragging');
+
+    swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60);
+    act(() => vi.advanceTimersByTime(SETTLE_MS));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('still closes when tapped while sliding away', () => {
+    const { dialog, onClose } = setup();
+    const title = screen.getByText('Java Jazz');
+    swipe(title, 100, 100 + SHEET_HEIGHT / 2, 5, 60);
+    vi.advanceTimersByTime(SETTLE_MS / 2);
+    fireEvent.touchStart(title, { touches: [{ clientX: 100, clientY: 300, identifier: 0 }] });
+    fireEvent.touchEnd(title, { touches: [] });
+    act(() => vi.advanceTimersByTime(SETTLE_MS / 2));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(dialog).not.toHaveAttribute('open');
+  });
+
+  it('with reduced motion, closes on release without sliding and without jumping back', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({ matches: true, media: query })),
+    );
+    try {
+      let transformAtClose: string | undefined;
+      const { dialog } = setup({
+        onClose: () => {
+          transformAtClose = document.querySelector('dialog')!.style.transform;
+        },
+      });
+      act(() => swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60));
+      expect(transformAtClose).toMatch(/^translate3d\(0, \d+px, 0\)$/);
+      expect(transformAtClose).not.toBe(OFF_SCREEN);
+      expect(dialog).not.toHaveAttribute('open');
+      expect(dialog.style.transform).toBe('');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('with reduced motion, snaps back when the owner does not close it', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({ matches: true, media: query })),
+    );
+    try {
+      const { dialog, onClose } = setup({ keepOpen: true });
+      act(() => swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60));
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(dialog.style.transform).not.toBe(''); // still where the finger let go
+      act(() => vi.advanceTimersByTime(REOPEN_AFTER_MS));
+      expect(dialog).toHaveAttribute('open');
+      expect(dialog.style.transform).toBe('');
+      expect(dialog.style.transition).toBe('');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('settles back after a short, slow pull', () => {

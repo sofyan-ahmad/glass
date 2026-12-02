@@ -17,5 +17,5 @@
   --color-lg-ink-2: rgb(var(--lg-c-ink-2));
   --color-lg-ink-3: rgb(var(--lg-c-ink-3));
   --color-lg-line: rgb(var(--lg-c-line));
-  --color-lg-accent: var(--lg-accent);
+  --color-lg-accent: var(--lg-accent, var(--color-primary, #0a84ff));
 }

@@ -33,6 +33,12 @@ Without Tailwind:
 @import '@sofyan/glass/glass.css';
 ```
 
+Optional dark theme, after either of the above (see [Dark mode](#dark-mode)):
+
+```css
+@import '@sofyan/glass/dark.css';
+```
+
 ### Classes
 
 | Class                                                                                 | What                                       |
@@ -59,8 +65,34 @@ Every value is a custom property. Override any of them on `:root` (or on an elem
   --lg-blur: 20px;
   --lg-radius-sheet: 24px;
 }
+```
 
-/* Dark mode: the neutrals are RGB triplets. */
+The accent colours (`--lg-accent`, `--lg-accent-strong`, `--lg-accent-2`,
+`--lg-accent-2-strong`) and the sheet fill (`--lg-sheet-fill`) are resolved where they are
+used, so they follow `--color-primary`, `--color-secondary` and the `--lg-c-*` neutrals
+wherever those are set, not only on `:root`.
+
+See the top of [`src/glass.css`](src/glass.css) for the full list.
+
+#### Dark mode
+
+Import `dark.css` after `glass.css` or `tailwind.css`, then add `class="dark"` or
+`data-theme="dark"` to any element: `<html>` for the whole page, or a wrapper for one part
+of it. It sets `color-scheme: dark`, retunes the neutrals, the light glass and the shadows,
+and gives menus and sheets denser dark fills. Surfaces with a tone of their own
+(`glass-dark`, `glass-clear`, `glass-tinted`, ...) keep it. The reduced transparency, more
+contrast and no `backdrop-filter` fallbacks still apply.
+
+```html
+<html class="dark">
+  …
+</html>
+```
+
+To build your own dark theme instead, redefine the tokens under your selector. The
+neutrals are RGB triplets:
+
+```css
 .dark {
   --lg-c-canvas: 11 11 12;
   --lg-c-paper: 28 28 30;
@@ -68,8 +100,6 @@ Every value is a custom property. Override any of them on `:root` (or on an elem
   --lg-c-line: 255 255 255;
 }
 ```
-
-See the top of [`src/glass.css`](src/glass.css) for the full list.
 
 ## React
 
@@ -99,6 +129,8 @@ focus returns to the opener. A tap outside closes it too.
 - **Phones (< 640px):** a bottom sheet with a grabber. Pull it down to close: past a quarter
   of its height, or with a quick flick. Otherwise it settles back. The header always drags;
   the body drags only when scrolled to the top, so scrolling the text never closes it.
+- After a swipe, `onClose` runs once the sheet has slid away. If `open` is still true a
+  moment later (say you ask "discard changes?" first), the sheet slides back.
 - **640px and up:** a centred card. No swipe.
 - Opening focuses the dialog itself, so a screen reader starts at the title and no focus
   ring shows on the close button.
@@ -110,6 +142,10 @@ To add the gesture to your own sheet, use the hook:
 ```tsx
 useSwipeToClose(sheetRef, { enabled: open, scrollRef: bodyRef, onClose });
 ```
+
+Pass `enabled: false` once the sheet is closed. After `onClose` the hook keeps the sheet
+off-screen and clears its inline styles when `enabled` turns false; if that has not
+happened a moment later, it slides the sheet back.
 
 ### Refraction (Chromium only)
 

@@ -10,6 +10,13 @@ export const CLOSE_VELOCITY = 0.5;
 export const MIN_FLICK_PX = 24;
 /** How long the sheet takes to slide away or settle back (ms). */
 export const SETTLE_MS = 220;
+/**
+ * After `onClose`, how long the sheet waits off-screen for its owner to close it (ms). If it
+ * is still open by then (the owner kept it, e.g. to ask "discard changes?"), it comes back.
+ */
+export const REOPEN_AFTER_MS = 250;
+
+const SETTLE_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 export interface ReleaseState {
   /** How far the sheet is pulled down (px). */
@@ -41,7 +48,10 @@ export interface SwipeToCloseOptions {
   enabled: boolean;
   /** The scrolling part of the sheet. A press there drags only while it is scrolled to the top. */
   scrollRef?: RefObject<HTMLElement | null>;
-  /** Called once the sheet has slid away. */
+  /**
+   * Called once the sheet has slid away. The sheet stays off-screen until `enabled` turns
+   * false; if that has not happened `REOPEN_AFTER_MS` later, it slides back.
+   */
   onClose: () => void;
   /** Media query for when the gesture applies. Default: the phone bottom-sheet layout. */
   media?: string;
@@ -64,6 +74,10 @@ interface Drag {
  * a non-passive touchmove we can stop that pan once the drag is ours. Mouse and pen use
  * pointer events. The sheet follows the finger via an inline transform and either slides
  * away (then `onClose`) or settles back.
+ *
+ * After a slide-away the inline transform is kept until the effect is torn down (the owner
+ * closed the sheet and `enabled` turned false). Clearing it earlier would show the sheet at
+ * rest for a frame before the close is committed.
  */
 export function useSwipeToClose(
   sheetRef: RefObject<HTMLElement | null>,
@@ -78,7 +92,18 @@ export function useSwipeToClose(
 
     let drag: Drag | null = null;
     let suppressClick = false;
-    let settleTimer: ReturnType<typeof setTimeout> | undefined;
+    // False once the effect is torn down, so nothing is scheduled on a sheet we let go of.
+    let alive = true;
+    // True from release until the owner closes the sheet or it comes back.
+    let closing = false;
+    // The release phases (slide away, wait for the owner, settle back) run one after
+    // another, so a single timer handle covers them.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const clearTimer = () => {
+      clearTimeout(timer);
+      timer = undefined;
+    };
 
     const applies = () =>
       typeof window.matchMedia !== 'function' || window.matchMedia(media).matches;
@@ -89,15 +114,43 @@ export function useSwipeToClose(
       sheet.removeAttribute('data-dragging');
     };
 
+    /** Animate back to rest, then drop the inline styles. */
+    const settleBack = () => {
+      sheet.style.transition = `transform ${SETTLE_MS}ms ${SETTLE_EASE}`;
+      sheet.style.transform = '';
+      // A timer, not transitionend: that event never fires if nothing moved or the tab hid.
+      timer = setTimeout(resetStyles, SETTLE_MS);
+    };
+
+    /**
+     * Ask the owner to close, leaving the sheet where it is. The effect cleanup clears the
+     * styles once the sheet really closes; if it is still open after REOPEN_AFTER_MS,
+     * `comeBack` runs.
+     */
+    const requestClose = (comeBack: () => void) => {
+      try {
+        onCloseRef.current();
+      } finally {
+        // The owner may have closed the sheet synchronously, tearing this effect down.
+        if (alive) {
+          timer = setTimeout(() => {
+            closing = false;
+            comeBack();
+          }, REOPEN_AFTER_MS);
+        }
+      }
+    };
+
     const begin = (id: Drag['pointerId'], x: number, y: number, target: EventTarget | null) => {
-      if (drag || !applies()) return;
+      // While closing, the sheet is sliding away or waiting for its owner: leave it be.
+      if (drag || closing || !applies()) return;
       const el = target instanceof Element ? target : null;
       if (!el || !sheet.contains(el) || el.closest(INTERACTIVE)) return;
       const scroller = scrollRef?.current;
       if (scroller && scroller.contains(el) && scroller.scrollTop > 0) return;
       // Text selected inside the body: the press is probably adjusting it.
-      if (scroller?.contains(el) && !window.getSelection()?.isCollapsed) return;
-      clearTimeout(settleTimer);
+      if (scroller?.contains(el) && window.getSelection()?.isCollapsed === false) return;
+      clearTimer();
       drag = {
         pointerId: id,
         startX: x,
@@ -146,18 +199,22 @@ export function useSwipeToClose(
       sheet.removeAttribute('data-dragging');
 
       const close = shouldClose({ offset, height: sheet.getBoundingClientRect().height, velocity });
-      if (prefersReducedMotion()) {
-        resetStyles();
-        if (close) onCloseRef.current();
+      const reduceMotion = prefersReducedMotion();
+      if (!close) {
+        if (reduceMotion) resetStyles();
+        else settleBack();
         return;
       }
-      sheet.style.transition = `transform ${SETTLE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
-      sheet.style.transform = close ? 'translate3d(0, 100%, 0)' : '';
+      closing = true;
+      if (reduceMotion) {
+        // No slide: close from where the finger let go, and snap back if it stays open.
+        requestClose(resetStyles);
+        return;
+      }
+      sheet.style.transition = `transform ${SETTLE_MS}ms ${SETTLE_EASE}`;
+      sheet.style.transform = 'translate3d(0, 100%, 0)';
       // A timer, not transitionend: that event never fires if nothing moved or the tab hid.
-      settleTimer = setTimeout(() => {
-        if (close) onCloseRef.current();
-        resetStyles();
-      }, SETTLE_MS);
+      timer = setTimeout(() => requestClose(settleBack), SETTLE_MS);
     };
 
     const cancel = () => {
@@ -220,7 +277,8 @@ export function useSwipeToClose(
     window.addEventListener('pointerdown', clearSuppress, true);
 
     return () => {
-      clearTimeout(settleTimer);
+      alive = false;
+      clearTimer();
       resetStyles();
       sheet.removeEventListener('touchstart', onTouchStart);
       sheet.removeEventListener('touchmove', onTouchMove);

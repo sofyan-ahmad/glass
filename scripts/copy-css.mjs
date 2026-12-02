@@ -2,4 +2,6 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
 
 mkdirSync('dist', { recursive: true });
-for (const file of ['glass.css', 'tailwind.css']) copyFileSync(`src/${file}`, `dist/${file}`);
+for (const file of ['glass.css', 'tailwind.css', 'dark.css']) {
+  copyFileSync(`src/${file}`, `dist/${file}`);
+}

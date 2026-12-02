@@ -1,0 +1,97 @@
+/*
+ * @sofyan/glass: opt-in dark theme
+ * ---------------------------------------------------------------------------
+ * Import it after glass.css (or tailwind.css):
+ *
+ *   @import '@sofyan/glass/tailwind.css';
+ *   @import '@sofyan/glass/dark.css';
+ *
+ * Then add class="dark" or data-theme="dark" to any element: <html> for the whole page,
+ * or a wrapper for one part of it. Everything inside follows.
+ *
+ * It only retunes tokens (neutrals, the light glass, shadows) and the denser fills of
+ * menus and sheets. Tones you set yourself (glass-dark, glass-clear, glass-tinted, ...)
+ * stay as they are.
+ */
+
+@layer theme, base, components, utilities;
+
+/* ── Tokens ───────────────────────────────────────────────────────────── */
+/* :is(), not :where(): glass.css sets these tokens on :root, and on <html class="dark">
+   a zero-specificity rule would lose to it. :is() ties with :root, so the later rule
+   (this file) wins. */
+@layer base {
+  :is(.dark, [data-theme='dark']) {
+    color-scheme: dark;
+
+    --lg-c-canvas: 11 11 12;
+    --lg-c-paper: 28 28 30;
+    --lg-c-raised: 44 44 46;
+    --lg-c-ink: 245 245 247;
+    --lg-c-ink-2: 152 152 157;
+    --lg-c-ink-3: 142 142 147;
+    --lg-c-line: 255 255 255;
+
+    --lg-light-fill: rgba(30, 30, 32, 0.66);
+    --lg-light-fill-hover: rgba(44, 44, 46, 0.76);
+    --lg-light-text: #f5f5f7;
+    --lg-light-rim: rgba(255, 255, 255, 0.14);
+    --lg-light-edge: rgba(255, 255, 255, 0.08);
+
+    --lg-sheen: none;
+
+    --lg-shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.3);
+    --lg-shadow-md: 0 8px 32px rgba(0, 0, 0, 0.4);
+    --lg-shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
+  }
+
+  /* The same fallbacks as glass.css, for the dark fills. They come after the rule above so
+     they win over it. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    :is(.dark, [data-theme='dark']) {
+      --lg-light-fill: rgba(30, 30, 32, 0.92);
+      --lg-light-fill-hover: rgba(44, 44, 46, 0.96);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    :is(.dark, [data-theme='dark']) {
+      --lg-light-fill: rgba(30, 30, 32, 0.97);
+      --lg-light-fill-hover: #2c2c2e;
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    :is(.dark, [data-theme='dark']) {
+      --lg-light-edge: rgba(255, 255, 255, 0.45);
+    }
+  }
+}
+
+/* ── Composites ───────────────────────────────────────────────────────── */
+@layer components {
+  /* Denser fills for floating overlays. The :not() skips surfaces with a tone of their own,
+     which glass.css lets win by source order; :where() keeps it out of the specificity. */
+  :where(.dark, [data-theme='dark'])
+    .glass-menu:where(
+      :not(.glass-dark, .glass-clear, .glass-tinted, .glass-tinted-secondary, .glass-danger)
+    ) {
+    --lg-fill: rgba(36, 36, 40, 0.88);
+  }
+
+  :where(.dark, [data-theme='dark'])
+    .glass-sheet:where(
+      :not(.glass-dark, .glass-clear, .glass-tinted, .glass-tinted-secondary, .glass-danger)
+    ) {
+    --lg-fill: rgba(30, 30, 34, 0.92);
+  }
+
+  :where(.dark, [data-theme='dark']) .glass-menu-item:hover,
+  :where(.dark, [data-theme='dark']) .glass-menu-item:focus-visible {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+
+  :where(.dark, [data-theme='dark']) .glass-menu-separator {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+  }
+}

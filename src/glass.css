@@ -27,12 +27,15 @@
 /* ── Tokens ───────────────────────────────────────────────────────────── */
 @layer base {
   :root {
-    /* Accent colours. Fall back to the --color-primary / --color-secondary that many apps
-       already set; set --lg-accent directly to use something else. */
-    --lg-accent: var(--color-primary, #0a84ff);
-    --lg-accent-strong: var(--color-primary-dark, #0060df);
-    --lg-accent-2: var(--color-secondary, #5e5ce6);
-    --lg-accent-2-strong: var(--color-secondary-dark, #4b49c9);
+    /* Derived tokens. Not declared here: a var() in a :root value is resolved at :root, so
+       it would ignore --color-* or --lg-c-* overrides set lower down (e.g. on a `.dark`
+       wrapper). Each use site falls back to the default below instead. Set any of them,
+       on :root or on an element, to override it.
+         --lg-accent           default var(--color-primary, #0a84ff)
+         --lg-accent-strong    default var(--color-primary-dark, #0060df)
+         --lg-accent-2         default var(--color-secondary, #5e5ce6)
+         --lg-accent-2-strong  default var(--color-secondary-dark, #4b49c9)
+         --lg-sheet-fill       default rgb(var(--lg-c-paper)), the <dialog> sheet's fill */
     --lg-danger: #ff3b30; /* iOS system red */
     --lg-danger-strong: #e5352b;
 
@@ -98,7 +101,6 @@
 
     /* Overlays */
     --lg-scrim: rgba(0, 0, 0, 0.4);
-    --lg-sheet-fill: rgb(var(--lg-c-paper));
     --lg-sheet-max-height: 85dvh;
     --lg-sheet-max-width: 640px;
   }
@@ -212,7 +214,8 @@
   }
 
   :is(.glass-interactive, .glass-btn):focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--lg-accent) 70%, white);
+    outline: 2px solid
+      color-mix(in srgb, var(--lg-accent, var(--color-primary, #0a84ff)) 70%, white);
     outline-offset: 2px;
   }
 
@@ -336,11 +339,11 @@
     border-radius: 0.75rem;
     font-size: 0.875rem;
     line-height: 1.25rem;
-    color: #111827;
-    background-color: rgba(255, 255, 255, 0.55);
+    color: rgb(var(--lg-c-ink));
+    background-color: rgb(var(--lg-c-paper) / 0.55);
     box-shadow:
-      inset 0 1px 2px rgba(15, 23, 42, 0.08),
-      inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+      inset 0 1px 2px rgb(var(--lg-c-line) / 0.08),
+      inset 0 0 0 1px rgb(var(--lg-c-line) / 0.08);
     -webkit-backdrop-filter: blur(var(--lg-blur-thin));
     backdrop-filter: blur(var(--lg-blur-thin));
     transition:
@@ -349,15 +352,16 @@
   }
 
   .glass-input::placeholder {
-    color: #6b7280;
+    color: rgb(var(--lg-c-ink-2));
   }
 
   .glass-input:focus {
     outline: none;
-    background-color: rgba(255, 255, 255, 0.85);
+    background-color: rgb(var(--lg-c-paper) / 0.85);
     box-shadow:
-      inset 0 0 0 1.5px color-mix(in srgb, var(--lg-accent) 70%, transparent),
-      0 0 0 4px color-mix(in srgb, var(--lg-accent) 16%, transparent);
+      inset 0 0 0 1.5px
+        color-mix(in srgb, var(--lg-accent, var(--color-primary, #0a84ff)) 70%, transparent),
+      0 0 0 4px color-mix(in srgb, var(--lg-accent, var(--color-primary, #0a84ff)) 16%, transparent);
   }
 
   /* Small chip / badge: thin, pill. */
@@ -418,13 +422,13 @@
   }
 
   .glass-tinted {
-    --lg-fill: var(--lg-accent);
-    --lg-fill-hover: var(--lg-accent-strong);
+    --lg-fill: var(--lg-accent, var(--color-primary, #0a84ff));
+    --lg-fill-hover: var(--lg-accent-strong, var(--color-primary-dark, #0060df));
   }
 
   .glass-tinted-secondary {
-    --lg-fill: var(--lg-accent-2);
-    --lg-fill-hover: var(--lg-accent-2-strong);
+    --lg-fill: var(--lg-accent-2, var(--color-secondary, #5e5ce6));
+    --lg-fill-hover: var(--lg-accent-2-strong, var(--color-secondary-dark, #4b49c9));
   }
 
   .glass-danger {
@@ -500,7 +504,7 @@
     overflow: hidden;
     border-radius: var(--lg-radius-xl);
     color: rgb(var(--lg-c-ink));
-    background-color: var(--lg-sheet-fill);
+    background-color: var(--lg-sheet-fill, rgb(var(--lg-c-paper)));
     box-shadow:
       inset 0 0 0 1px rgb(var(--lg-c-line) / 0.1),
       var(--lg-shadow-lg);
@@ -576,7 +580,7 @@
   }
 
   .glass-dialog-close:focus-visible {
-    outline: 2px solid var(--lg-accent);
+    outline: 2px solid var(--lg-accent, var(--color-primary, #0a84ff));
     outline-offset: 2px;
   }
 
