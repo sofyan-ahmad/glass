@@ -44,6 +44,20 @@ export function shouldClose({ offset, height, velocity }: ReleaseState): boolean
 const INTERACTIVE =
   'button, a[href], input, select, textarea, label, summary, [contenteditable=""], [contenteditable="true"], [role="button"], [role="slider"], [data-glass-no-drag]';
 
+/** Computed `overflow-y` values a person can scroll (`overlay` is a legacy alias of `auto`). */
+const SCROLLING_OVERFLOW = new Set(['auto', 'scroll', 'overlay']);
+
+/**
+ * Whether a person can scroll `el` vertically: it has more content than fits and its
+ * `overflow-y` lets them. `hidden` does not count: only a script can scroll that.
+ */
+const scrollsVertically = (el: Element) =>
+  el.scrollHeight > el.clientHeight && SCROLLING_OVERFLOW.has(getComputedStyle(el).overflowY);
+
+/** Whether a pan in any of `scrollers` has something to scroll, rather than chaining on. */
+const anyCanScroll = (scrollers: readonly Element[]) =>
+  scrollers.some((el) => el.scrollHeight > el.clientHeight);
+
 /** Counts the hook runs per sheet, so a late tidy-up never touches a sheet that is in use again. */
 const runs = new WeakMap<HTMLElement, number>();
 
@@ -55,7 +69,13 @@ const prefersReducedMotion = () =>
 export interface SwipeToCloseOptions {
   /** Turn the gesture on or off (e.g. only while open, only in the bottom-sheet layout). */
   enabled: boolean;
-  /** The scrolling part of the sheet. A press there drags only while it is scrolled to the top. */
+  /**
+   * Optional. The scrolling areas under the finger are found by themselves: every element
+   * from the press up to the sheet (itself included) with `overflow-y` auto, scroll or
+   * overlay and more content than fits. A press inside one drags only while all of them are
+   * scrolled to the top. Pass a scroller here only when that test misses it, e.g. one with
+   * `overflow-y: hidden` that a script scrolls; it then counts whenever it holds the press.
+   */
   scrollRef?: RefObject<HTMLElement | null>;
   /**
    * Called once the sheet has slid away. The sheet stays off-screen until `enabled` turns
@@ -78,6 +98,8 @@ interface Drag {
   velocity: number;
   /** Null until the press has moved past the slop and we know whether it is our drag. */
   active: boolean | null;
+  /** The scrollers under the press (see `scrollersUnder`), all at the top when it began. */
+  scrollers: Element[];
 }
 
 /**
@@ -87,10 +109,18 @@ interface Drag {
  * follows the finger via an inline transform and either slides away (then `onClose`) or
  * settles back.
  *
+ * The scrolling areas need no wiring: at each press the hook walks from the element under
+ * the finger up to the sheet and takes every element a person can scroll vertically. If any
+ * of them is scrolled down, the gesture is theirs (a pull down scrolls back up) and no drag
+ * starts. A sideways scroller does not block a drag (only vertical scrolling counts), and a
+ * sideways move lets go of one. Outside every vertical scroller the page is held (below),
+ * which stops a sideways scroller there too: mark it `data-glass-no-drag`.
+ *
  * iOS Safari decides at the first touchmove of a gesture whether the page pans, and later
  * moves can no longer stop it. So wherever nothing in the sheet would scroll for that touch
- * (the header, grabber and backdrop, a downward pull at the top of the body, a body with
- * nothing to scroll), touchmoves are cancelled from the first one; taps still click.
+ * (outside every scroller, such as the header, grabber and backdrop; a downward pull at the
+ * top of a scroller; a scroller with nothing to scroll), touchmoves are cancelled from the
+ * first one; taps still click.
  *
  * After a slide-away the inline transform is kept until the effect is torn down (the owner
  * closed the sheet and `enabled` turned false). Clearing it earlier would show the sheet at
@@ -173,15 +203,32 @@ export function useSwipeToClose(
       }
     };
 
+    /**
+     * The scrollers under a press: every element from `target` up to the sheet (itself
+     * included) that a person can scroll vertically, plus `scrollRef` when it holds `target`.
+     * Once per press, a handful of elements: read on the spot, nothing cached or observed.
+     */
+    const scrollersUnder = (target: Element): Element[] => {
+      const found: Element[] = [];
+      for (let el: Element | null = target; el; el = el.parentElement) {
+        if (scrollsVertically(el)) found.push(el);
+        if (el === sheet) break;
+      }
+      const given = scrollRef?.current;
+      if (given?.contains(target) && !found.includes(given)) found.push(given);
+      return found;
+    };
+
     const begin = (id: Drag['pointerId'], x: number, y: number, target: EventTarget | null) => {
       // While closing, the sheet is sliding away or waiting for its owner: leave it be.
       if (drag || closing || !applies()) return;
       const el = target instanceof Element ? target : null;
       if (!el || !sheet.contains(el) || el.closest(INTERACTIVE)) return;
-      const scroller = scrollRef?.current;
-      if (scroller && scroller.contains(el) && scroller.scrollTop > 0) return;
-      // Text selected inside the body: the press is probably adjusting it.
-      if (scroller?.contains(el) && window.getSelection()?.isCollapsed === false) return;
+      const scrollers = scrollersUnder(el);
+      // A scroller under the finger is scrolled down: the gesture scrolls it, not the sheet.
+      if (scrollers.some((s) => s.scrollTop > 0)) return;
+      // Text selected inside a scroller: the press is probably adjusting it.
+      if (scrollers.length > 0 && window.getSelection()?.isCollapsed === false) return;
       clearTimer();
       drag = {
         pointerId: id,
@@ -191,6 +238,7 @@ export function useSwipeToClose(
         lastT: performance.now(),
         velocity: 0,
         active: null,
+        scrollers,
       };
     };
 
@@ -262,36 +310,30 @@ export function useSwipeToClose(
       if (wasActive) resetStyles();
     };
 
-    /** Whether the body has nothing to scroll, so a pan in it would chain to the page. */
-    const bodyCannotScroll = () => {
-      const scroller = scrollRef?.current;
-      return !scroller || scroller.scrollHeight <= scroller.clientHeight;
-    };
-
     // Touch
     const onTouchStart = (e: TouchEvent) => {
       holdPage = false;
       const t = e.touches[0];
       if (e.touches.length !== 1 || !t) return cancel();
       begin('touch', t.clientX, t.clientY, e.target);
-      // Outside the body (header, grabber, footer, the backdrop) nothing scrolls natively;
-      // nor does a body whose content fits. Hold from the start: the first move decides.
-      const scroller = scrollRef?.current;
-      const inBody = !!scroller && e.target instanceof Node && scroller.contains(e.target);
-      holdPage = drag?.pointerId === 'touch' && (!inBody || bodyCannotScroll());
+      // Outside every scroller (header, grabber, footer, the backdrop) nothing scrolls
+      // natively; nor in scrollers whose content fits. Hold from the start: the first move
+      // decides.
+      holdPage = drag?.pointerId === 'touch' && !anyCanScroll(drag.scrollers);
     };
     const onTouchMove = (e: TouchEvent) => {
       const t = e.touches[0];
       let stopPan = holdPage;
       if (t && drag?.pointerId === 'touch') {
-        const pulledDown = t.clientY > drag.startY;
+        const { startY, scrollers } = drag;
+        const pulledDown = t.clientY > startY;
         if (move(t.clientX, t.clientY)) {
           stopPan = true; // our drag
         } else if (drag) {
-          // Within the slop. At the top of the body a pull down has nothing to scroll.
+          // Within the slop. At the top of a scroller a pull down has nothing to scroll.
           stopPan ||= pulledDown;
-        } else if (bodyCannotScroll()) {
-          // Dropped as not ours, and the body has nothing to scroll: keep the page still.
+        } else if (!anyCanScroll(scrollers)) {
+          // Dropped as not ours, and nothing under it can scroll: keep the page still.
           holdPage = true;
           stopPan = true;
         }

@@ -145,7 +145,8 @@ focus returns to the opener. A tap outside closes it too.
 
 - **Phones (< 640px):** a bottom sheet with a grabber. Pull it down to close: past a quarter
   of its height, or with a quick flick. Otherwise it settles back. The header always drags;
-  the body drags only when scrolled to the top, so scrolling the text never closes it.
+  the body, and any scrolling list inside it, drags only when scrolled to the top, so
+  scrolling never closes it. The scrolling areas under the finger are found by themselves.
 - After a swipe, `onClose` runs once the sheet has slid away. If `open` is still true a
   moment later (say you ask "discard changes?" first), the sheet slides back.
 - On phones there is no visible ✕, like a native sheet: the grabber, a pull down or a tap
@@ -153,18 +154,46 @@ focus returns to the opener. A tap outside closes it too.
   keyboard focuses it.
 - While a finger is on the sheet, the page behind stays still: the hook cancels the touch
   moves that have nothing to scroll (iOS Safari would pan the page otherwise). Mark a
-  sideways scroller in the header or footer with `data-glass-no-drag`.
+  sideways scroller outside a scrolling area (in the header or footer, say) with
+  `data-glass-no-drag`.
 - **640px and up:** a centred card. No swipe.
 - Opening focuses the dialog itself, so a screen reader starts at the title and no focus
   ring shows on the close button.
 - `swipeToClose={false}` turns the gesture off. Add `data-glass-no-drag` to an element to
   stop a drag starting on it (e.g. a horizontal carousel).
 
-To add the gesture to your own sheet, use the hook:
+### Use it on your own sheet
+
+`useSwipeToClose` gives any sheet the same gesture. All it needs is a ref on the panel
+that moves:
 
 ```tsx
-useSwipeToClose(sheetRef, { enabled: open, scrollRef: bodyRef, onClose });
+import { useRef, type ReactNode } from 'react';
+import { useSwipeToClose } from '@sofyan/glass/react';
+
+type SheetProps = { open: boolean; onClose: () => void; children: ReactNode };
+
+function Sheet({ open, onClose, children }: SheetProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useSwipeToClose(panelRef, { enabled: open, onClose });
+
+  if (!open) return null;
+  return (
+    <div className="my-backdrop">
+      <div ref={panelRef} className="my-panel">
+        {children}
+      </div>
+    </div>
+  );
+}
 ```
+
+There is no need to say which part scrolls, however deep it sits. At each press the hook
+looks at the elements from the finger up to the panel (the panel too): one with
+`overflow-y` auto or scroll and more content than fits is a scrolling area, and while any
+of them is scrolled down, a pull scrolls it instead of moving the sheet. `scrollRef` is
+optional, for a scroller it cannot see that way (say, `overflow-y: hidden` scrolled by a
+script). The gesture applies below 640px; pass `media` to change that.
 
 Pass `enabled: false` once the sheet is closed. After `onClose` the hook keeps the sheet
 off-screen and clears its inline styles when `enabled` turns false; if that has not
@@ -182,6 +211,9 @@ dialog.my-sheet[data-closing]::backdrop {
   background-color: transparent;
 }
 ```
+
+When the backdrop is a parent element instead, select it with `:has()`:
+`.my-backdrop:has(> [data-closing]) { background-color: transparent; }`.
 
 ### Refraction (Chromium only)
 
