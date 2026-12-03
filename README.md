@@ -147,6 +147,19 @@ Pass `enabled: false` once the sheet is closed. After `onClose` the hook keeps t
 off-screen and clears its inline styles when `enabled` turns false; if that has not
 happened a moment later, it slides the sheet back.
 
+From release until the sheet has closed, the hook sets `data-closing` on it. Style the
+`::backdrop` with it so the dim fades out before the dialog closes: iOS Safari can leave a
+closed dialog's backdrop painted. `.glass-dialog` does this already; for your own dialog:
+
+```css
+dialog.my-sheet::backdrop {
+  transition: background-color 180ms ease-out;
+}
+dialog.my-sheet[data-closing]::backdrop {
+  background-color: transparent;
+}
+```
+
 ### Refraction (Chromium only)
 
 Mount `<GlassFilter />` once near the root, then add `refract` (or `glass-refract`). Safari

@@ -61,6 +61,24 @@ function swipe(target: Element, y0: number, y1: number, steps = 5, msPerStep = 4
   fireEvent.touchEnd(target, { touches: [] });
 }
 
+/** Records every change to `data-closing` on `el`; call the result to stop and read them. */
+function recordClosingChanges(el: Element) {
+  const records: MutationRecord[] = [];
+  const observer = new MutationObserver((batch) => records.push(...batch));
+  observer.observe(el, { attributeFilter: ['data-closing'] });
+  return () => {
+    records.push(...observer.takeRecords());
+    observer.disconnect();
+    return records;
+  };
+}
+
+const reduceMotion = () =>
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({ matches: true, media: query })),
+  );
+
 describe('GlassSheet', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
@@ -200,42 +218,96 @@ describe('GlassSheet', () => {
     expect(dialog).not.toHaveAttribute('open');
   });
 
-  it('with reduced motion, closes on release without sliding and without jumping back', () => {
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn((query: string) => ({ matches: true, media: query })),
-    );
+  it('marks the sheet data-closing on release, before onClose, so the backdrop fades first', () => {
+    const { dialog, onClose } = setup();
+
+    swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60);
+
+    expect(dialog).toHaveAttribute('data-closing', '');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('keeps data-closing in the frame the owner closes it, and drops it with the tidy-up', () => {
+    const { dialog } = setup();
+    swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60);
+
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS)); // onClose, then open={false} commits
+
+    expect(dialog).not.toHaveAttribute('open');
+    expect(dialog).toHaveAttribute('data-closing');
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
+    expect(dialog).not.toHaveAttribute('data-closing');
+    expect(dialog.style.transform).toBe('');
+  });
+
+  it('drops data-closing as soon as the sheet starts to come back', () => {
+    const { dialog } = setup({ keepOpen: true });
+    swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60);
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
+    expect(dialog).toHaveAttribute('data-closing'); // waiting for the owner
+
+    act(() => vi.advanceTimersByTime(REOPEN_AFTER_MS));
+
+    expect(dialog).not.toHaveAttribute('data-closing');
+    expect(dialog.style.transition).toContain('transform'); // still sliding back
+  });
+
+  it('never marks the sheet data-closing for a short pull that settles back', () => {
+    const { dialog } = setup();
+    const closingChanges = recordClosingChanges(dialog);
+
+    swipe(screen.getByText('Java Jazz'), 100, 150, 5, 120);
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
+
+    expect(closingChanges()).toEqual([]);
+    expect(dialog).not.toHaveAttribute('data-closing');
+  });
+
+  it('with reduced motion, hides the sheet at once but closes only after SLIDE_AWAY_MS', () => {
+    reduceMotion();
     try {
-      let transformAtClose: string | undefined;
-      const { dialog } = setup({
-        onClose: () => {
-          transformAtClose = document.querySelector('dialog')!.style.transform;
-        },
+      let atClose: { transform: string; closing: boolean } | undefined;
+      const onClose = vi.fn(() => {
+        const sheet = document.querySelector('dialog')!;
+        atClose = { transform: sheet.style.transform, closing: sheet.hasAttribute('data-closing') };
       });
+      const { dialog } = setup({ onClose });
+
       act(() => swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60));
-      expect(transformAtClose).toMatch(/^translate3d\(0, \d+px, 0\)$/);
-      expect(transformAtClose).not.toBe(OFF_SCREEN);
+
+      // No slide, but no close in the frame the backdrop changes either.
+      expect(onClose).not.toHaveBeenCalled();
+      expect(dialog.style.transition).toBe('none');
+      expect(dialog.style.transform).toBe(OFF_SCREEN);
+      expect(dialog).toHaveAttribute('data-closing');
+      act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS - 1));
+      expect(onClose).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(1));
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(atClose).toEqual({ transform: OFF_SCREEN, closing: true });
       expect(dialog).not.toHaveAttribute('open');
-      expect(dialog.style.transform).toBe(transformAtClose);
+      expect(dialog.style.transform).toBe(OFF_SCREEN); // closed where it was, no jump back
     } finally {
       vi.unstubAllGlobals();
     }
   });
 
   it('with reduced motion, snaps back when the owner does not close it', () => {
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn((query: string) => ({ matches: true, media: query })),
-    );
+    reduceMotion();
     try {
       const { dialog, onClose } = setup({ keepOpen: true });
       act(() => swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60));
+      act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
       expect(onClose).toHaveBeenCalledTimes(1);
-      expect(dialog.style.transform).not.toBe(''); // still where the finger let go
+      expect(dialog.style.transform).toBe(OFF_SCREEN); // hidden, waiting for the owner
+      expect(dialog).toHaveAttribute('data-closing');
+
       act(() => vi.advanceTimersByTime(REOPEN_AFTER_MS));
+
       expect(dialog).toHaveAttribute('open');
       expect(dialog.style.transform).toBe('');
       expect(dialog.style.transition).toBe('');
+      expect(dialog).not.toHaveAttribute('data-closing');
     } finally {
       vi.unstubAllGlobals();
     }

@@ -524,6 +524,15 @@
     background-color: var(--lg-scrim);
     overflow: hidden;
     overscroll-behavior: contain;
+    /* Both ways: out on a swipe-close, back in if the sheet comes back. No effect on open,
+       where the backdrop is new and has nothing to transition from. */
+    transition: background-color var(--lg-duration-fast) var(--lg-ease-out);
+  }
+
+  /* Set by the swipe hook from release until the sheet has closed. iOS Safari can leave a
+     closed dialog's backdrop painted, so it must already be clear when the close happens. */
+  dialog.glass-dialog[data-closing]::backdrop {
+    background-color: transparent;
   }
 
   .glass-dialog-grabber {
@@ -689,7 +698,8 @@
     .glass-menu-item,
     .glass-sheet,
     .glass-scrim,
-    dialog.glass-dialog[open] {
+    dialog.glass-dialog[open],
+    dialog.glass-dialog::backdrop {
       animation: none;
       transition: none;
     }

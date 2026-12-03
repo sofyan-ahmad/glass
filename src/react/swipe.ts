@@ -60,6 +60,9 @@ export interface SwipeToCloseOptions {
   /**
    * Called once the sheet has slid away. The sheet stays off-screen until `enabled` turns
    * false; if that has not happened `REOPEN_AFTER_MS` later, it slides back.
+   *
+   * From release until the sheet is closed and tidied up (or comes back) it carries
+   * `data-closing`. Style the backdrop with it, so the dim is gone before the close.
    */
   onClose: () => void;
   /** Media query for when the gesture applies. Default: the phone bottom-sheet layout. */
@@ -87,6 +90,10 @@ interface Drag {
  * After a slide-away the inline transform is kept until the effect is torn down (the owner
  * closed the sheet and `enabled` turned false). Clearing it earlier would show the sheet at
  * rest for a frame before the close is committed.
+ *
+ * From release until the sheet is closed and tidied up, or comes back, the sheet has the
+ * attribute `data-closing`. Fade the backdrop out with it (`[data-closing]::backdrop`): iOS
+ * Safari can leave a dialog's backdrop painted after it closes, so it must be clear by then.
  */
 export function useSwipeToClose(
   sheetRef: RefObject<HTMLElement | null>,
@@ -121,6 +128,7 @@ export function useSwipeToClose(
       sheet.style.transform = '';
       sheet.style.transition = '';
       sheet.removeAttribute('data-dragging');
+      sheet.removeAttribute('data-closing');
     };
 
     // Start clean: an earlier run may have left its inline styles (see the cleanup).
@@ -130,6 +138,8 @@ export function useSwipeToClose(
 
     /** Animate back to rest, then drop the inline styles. */
     const settleBack = () => {
+      // Now, not once it has settled: the backdrop fades back in while the sheet slides up.
+      sheet.removeAttribute('data-closing');
       sheet.style.transition = `transform ${SETTLE_MS}ms ${SETTLE_EASE}`;
       sheet.style.transform = '';
       // A timer, not transitionend: that event never fires if nothing moved or the tab hid.
@@ -227,15 +237,15 @@ export function useSwipeToClose(
         return;
       }
       closing = true;
-      if (reduceMotion) {
-        // No slide: close from where the finger let go, and snap back if it stays open.
-        requestClose(resetStyles);
-        return;
-      }
-      sheet.style.transition = `transform ${SETTLE_MS}ms ${SETTLE_EASE}`;
+      // The backdrop fades out from now, so nothing dark is left to repaint at the close.
+      sheet.setAttribute('data-closing', '');
+      // Reduced motion: no slide, the sheet goes at once. The close still waits, so it never
+      // lands in the frame the backdrop changes.
+      sheet.style.transition = reduceMotion ? 'none' : `transform ${SETTLE_MS}ms ${SETTLE_EASE}`;
       sheet.style.transform = 'translate3d(0, 100%, 0)';
       // A timer, not transitionend: that event never fires if nothing moved or the tab hid.
-      timer = setTimeout(() => requestClose(settleBack), SLIDE_AWAY_MS);
+      const comeBack = reduceMotion ? resetStyles : settleBack;
+      timer = setTimeout(() => requestClose(comeBack), SLIDE_AWAY_MS);
     };
 
     const cancel = () => {
@@ -302,7 +312,8 @@ export function useSwipeToClose(
       clearTimer();
       // Never change the sheet in the frame it closes: moving it or restarting its open
       // animation together with dialog.close() is the suspected cause of the backdrop staying
-      // painted on iOS Safari. Tidy up a moment later, unless the sheet is in use again.
+      // painted on iOS Safari. Tidy up a moment later (styles and `data-closing`), unless the
+      // sheet is in use again.
       const mine = runs.get(sheet);
       setTimeout(() => {
         if (runs.get(sheet) !== mine) return;
