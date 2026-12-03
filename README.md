@@ -1,7 +1,8 @@
 # @sofyan/glass
 
 Liquid Glass for the web: a translucent material (CSS), React components, and a native
-`<dialog>` sheet that closes with a swipe down on phones.
+`<dialog>` sheet that closes with a swipe down on phones. Toasts, a confirm dialog, tabs and
+labelled form fields come with it, so apps don't each keep their own.
 
 - **CSS first.** Plain CSS in cascade layers. Works with Tailwind v4 (its utilities always
   win) and without Tailwind. An unlayered build is there too, for apps whose own CSS is
@@ -64,7 +65,11 @@ colours.
 | `glass-menu`, `glass-menu-item`, `glass-menu-separator`                               | Popover menus                              |
 | `glass-sheet`, `glass-scrim`                                                          | A panel and backdrop you position yourself |
 | `glass-dialog`                                                                        | The `<dialog>` sheet (use `<GlassSheet>`)  |
+| `glass-confirm`                                                                       | The confirm dialog (use `<GlassConfirm>`)  |
+| `glass-toasts`, `glass-toast` (+ `glass-toast-danger`, `glass-toast-dismiss`)         | Toasts (use `<GlassToasts>`)               |
+| `glass-tabs`, `glass-tab`, `glass-tab-panel`                                          | Tabs (use `<GlassTabs>`)                   |
 | `glass-input`, `glass-chip`                                                           | Text field, badge                          |
+| `glass-field` (+ `-label`, `-hint`, `-error`), `glass-select`                         | Labelled fields (use `<GlassInput>`, ...)  |
 | `glass-dark`, `glass-clear`, `glass-tinted`, `glass-tinted-secondary`, `glass-danger` | Tones                                      |
 | `glass-thin`, `glass-thick`, `glass-flat`                                             | Thickness                                  |
 | `glass-sm`, `glass-lg`, `glass-xl`, `glass-pill`                                      | Shape                                      |
@@ -214,6 +219,129 @@ dialog.my-sheet[data-closing]::backdrop {
 
 When the backdrop is a parent element instead, select it with `:has()`:
 `.my-backdrop:has(> [data-closing]) { background-color: transparent; }`.
+
+### Toasts
+
+Mount `<GlassToasts />` once near the root, then call `toast()` from anywhere:
+
+```tsx
+import { GlassToasts, toast, dismissToast } from '@sofyan/glass/react';
+
+<GlassToasts dismissLabel={t('dismiss')} />; // position="bottom" to stack them at the bottom
+
+toast('Saved');
+const id = toast('Upload failed', { tone: 'danger' });
+dismissToast(id); // or dismissToast() for all of them
+```
+
+- Neutral toasts are read politely (`role="status"`) and leave after 5 seconds
+  (`duration` in ms; `Infinity` or `0` keeps one, with a dismiss button). The clock stops
+  while the pointer is on the toast or focus is inside it.
+- `danger` toasts are read at once (`role="alert"`) and stay until dismissed: alerts that
+  vanish by themselves are easy to miss.
+- Both live regions are in the page from the start, so a screen reader is already listening
+  when a toast arrives. Toasts never take focus.
+- At most three show at once; a fourth pushes out the oldest neutral one, so news never pushes out an error. The stack clears the notch and
+  the home indicator, and lets taps through to the page around the toasts.
+
+### `GlassConfirm`
+
+A question that has to be answered, on a native `<dialog>` with `role="alertdialog"`. Esc
+cancels; a tap outside does nothing. Focus starts on the confirm button, or on Cancel when
+`tone="danger"`, so a stray Enter never deletes anything. Put `autoFocus` on an element in
+`children` to start there instead. Focus returns to the opener on close.
+
+```tsx
+import { GlassConfirm, useGlassConfirm } from '@sofyan/glass/react';
+
+<GlassConfirm
+  open={open}
+  onConfirm={deleteChat}
+  onCancel={() => setOpen(false)}
+  title="Delete this chat?"
+  message="It is deleted for you only."
+  confirmLabel={t('delete')}
+  cancelLabel={t('cancel')}
+  tone="danger"
+/>;
+
+// Or await the answer, and render `dialog` once:
+function LeaveButton() {
+  const { confirm, dialog } = useGlassConfirm();
+  const leave = async () => {
+    if (await confirm({ title: 'Leave the group?', tone: 'danger', confirmLabel: 'Leave' })) {
+      leaveGroup();
+    }
+  };
+  return (
+    <>
+      <GlassButton onClick={leave}>Leave</GlassButton>
+      {dialog}
+    </>
+  );
+}
+```
+
+`children` (or `details` in `confirm()`) shows between the message and the buttons, for a
+list of what goes or an input; `confirmDisabled` holds the confirm button until it is
+filled in. The promise resolves once: `true` on confirm, `false` on cancel, when another
+`confirm()` replaces it, or when the component unmounts.
+
+### `GlassTabs`
+
+```tsx
+import { GlassTabs, GlassTabList, GlassTab, GlassTabPanel } from '@sofyan/glass/react';
+
+<GlassTabs value={tab} onChange={setTab} label="Sections">
+  <GlassTabList>
+    <GlassTab value="chats">Chats</GlassTab>
+    <GlassTab value="calls">Calls</GlassTab>
+    <GlassTab value="files" disabled>
+      Files
+    </GlassTab>
+  </GlassTabList>
+  <GlassTabPanel value="chats">…</GlassTabPanel>
+  <GlassTabPanel value="calls">…</GlassTabPanel>
+  <GlassTabPanel value="files">…</GlassTabPanel>
+</GlassTabs>;
+```
+
+The arrow keys move between tabs and select the one they land on (Left and Right swap in
+right-to-left layouts; `orientation="vertical"` uses Up and Down). They wrap at the ends and
+skip disabled tabs; Home and End go to the first and last. Only the selected tab is in the
+Tab order. Hidden panels stay mounted, so they keep their state. The list is a glass pill
+that scrolls sideways when the tabs don't fit, and is marked `data-glass-no-drag`, so inside
+a sheet a swipe along it never pulls the sheet. `<GlassTabs>` renders only its children, so
+the layout around the list and panels is yours.
+
+### Fields
+
+`GlassInput`, `GlassTextarea` and `GlassSelect` take every prop of their element, plus:
+
+```tsx
+import { GlassInput, GlassSelect } from '@sofyan/glass/react';
+
+<GlassInput
+  label="Email"
+  type="email"
+  required
+  hint="We never share it."
+  error={errors.email} // set it once there is an error
+/>;
+
+<GlassSelect label="Language" value={lang} onChange={(e) => setLang(e.target.value)}>
+  <option value="id">Bahasa Indonesia</option>
+  <option value="en">English</option>
+</GlassSelect>;
+```
+
+- The label is tied to the control; `hideLabel` hides it visually and keeps it as the name.
+- `hint` and `error` are read with the control (`aria-describedby`, merged with one you pass).
+  The control is marked `aria-invalid` only while there is an error.
+- `required` shows an asterisk that screen readers skip: the control's own `required` says it.
+- Error text uses `--lg-danger-text` (4.5:1 on paper and canvas, light and dark). Text is
+  16px on touch screens, so iOS doesn't zoom in.
+- `className` goes on the wrapper, `inputClassName` on the control; refs reach the control.
 
 ### Refraction (Chromium only)
 

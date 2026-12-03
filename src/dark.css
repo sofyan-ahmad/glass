@@ -9,8 +9,8 @@
  * Then add class="dark" or data-theme="dark" to any element: <html> for the whole page,
  * or a wrapper for one part of it. Everything inside follows.
  *
- * It only retunes tokens (neutrals, the light glass, shadows) and the denser fills of
- * menus and sheets. Tones you set yourself (glass-dark, glass-clear, glass-tinted, ...)
+ * It only retunes tokens (neutrals, danger text, the light glass, shadows) and the denser
+ * fills of menus and sheets. Tones you set yourself (glass-dark, glass-clear, glass-tinted, ...)
  * stay as they are.
  */
 
@@ -31,6 +31,9 @@
     --lg-c-ink-2: 152 152 157;
     --lg-c-ink-3: 142 142 147;
     --lg-c-line: 255 255 255;
+
+    /* 4.5:1 or more on the dark paper, raised and canvas neutrals. */
+    --lg-danger-text: #ff6961;
 
     --lg-light-fill: rgba(30, 30, 32, 0.66);
     --lg-light-fill-hover: rgba(44, 44, 46, 0.76);

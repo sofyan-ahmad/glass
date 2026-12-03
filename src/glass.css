@@ -38,6 +38,13 @@
          --lg-sheet-fill       default rgb(var(--lg-c-paper)), the <dialog> sheet's fill */
     --lg-danger: #ff3b30; /* iOS system red */
     --lg-danger-strong: #e5352b;
+    /* Danger as a fill under white text (buttons, error toasts): 5.4:1 and 7.4:1 (WCAG 1.4.3).
+       White on --lg-danger is only 3.6:1, so that one stays for edges and rings. */
+    --lg-danger-fill: #d70015;
+    --lg-danger-fill-strong: #b00012;
+    /* Danger as text (field errors). --lg-danger is a fill and too light for text; this one
+       has 4.5:1 or more on the paper and canvas neutrals (WCAG 1.4.3). dark.css retunes it. */
+    --lg-danger-text: #d70015;
 
     /* Theme-aware neutrals as RGB triplets, so `rgb(var(--lg-c-ink) / 0.5)` works.
        tailwind.css maps them to `lg-*` colours. Redefine them for dark mode. */
@@ -145,7 +152,7 @@
 @layer components {
   /* ── Base material ──────────────────────────────────────────────────── */
   /* Every class in this list is a glass surface; the composites below add to it. */
-  :where(.glass, .glass-btn, .glass-menu, .glass-sheet, .glass-chip) {
+  :where(.glass, .glass-btn, .glass-menu, .glass-sheet, .glass-chip, .glass-toast, .glass-tabs) {
     --lg-fill: var(--lg-light-fill);
     --lg-fill-hover: var(--lg-light-fill-hover);
     --lg-rim: var(--lg-light-rim);
@@ -160,7 +167,9 @@
   .glass-btn,
   .glass-menu,
   .glass-sheet,
-  .glass-chip {
+  .glass-chip,
+  .glass-toast,
+  .glass-tabs {
     position: relative;
     isolation: isolate;
     color: var(--lg-light-text);
@@ -175,8 +184,9 @@
   }
 
   /* Specular rim: a 1px gradient ring that follows the border radius. Light catches the
-     top edge only, then fades. */
-  :is(.glass, .glass-btn, .glass-menu, .glass-sheet, .glass-chip)::before {
+     top edge only, then fades. Not on the tab track: it scrolls, and the ring would scroll
+     away with the tabs. */
+  :is(.glass, .glass-btn, .glass-menu, .glass-sheet, .glass-chip, .glass-toast)::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -364,6 +374,119 @@
       0 0 0 4px color-mix(in srgb, var(--lg-accent, var(--color-primary, #0a84ff)) 16%, transparent);
   }
 
+  /* Invalid (aria-invalid, which the field components set once there is an error): a danger
+     ring, 3:1 against paper. The error text is the cue that does not rely on colour. */
+  .glass-input[aria-invalid='true'] {
+    box-shadow: inset 0 0 0 1.5px var(--lg-danger);
+  }
+
+  /* The first box-shadow is for engines without color-mix(). */
+  .glass-input[aria-invalid='true']:focus {
+    box-shadow: inset 0 0 0 2px var(--lg-danger);
+    box-shadow:
+      inset 0 0 0 1.5px var(--lg-danger),
+      0 0 0 4px color-mix(in srgb, var(--lg-danger) 16%, transparent);
+  }
+
+  textarea.glass-input {
+    min-height: 5.5rem;
+    resize: vertical;
+  }
+
+  /* Fields (<GlassInput />, <GlassTextarea />, <GlassSelect />): label, control, hint and
+     error, one under the other. Margins, not flex gap, which needs Safari 14.1. */
+  .glass-field .glass-input {
+    display: block;
+  }
+
+  .glass-field .glass-input:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .glass-field-label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    color: rgb(var(--lg-c-ink));
+  }
+
+  /* hideLabel: out of sight, still read. */
+  .glass-field-label-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The asterisk is decoration (aria-hidden): the control's `required` carries the meaning. */
+  .glass-field-required {
+    margin-inline-start: 0.125rem;
+    color: var(--lg-danger-text);
+  }
+
+  .glass-field-hint,
+  .glass-field-error {
+    margin-top: 0.375rem;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+
+  .glass-field-hint {
+    color: rgb(var(--lg-c-ink-2));
+  }
+
+  .glass-field-error {
+    font-weight: 500;
+    color: var(--lg-danger-text);
+  }
+
+  /* A drop-down <select> in a .glass-select wrapper: the native arrow goes, and a chevron
+     drawn in the ink colour takes its place, so it follows the theme. Physical `right` first
+     for engines without inset-inline (before Safari 14.1). */
+  .glass-select {
+    position: relative;
+  }
+
+  .glass-select > select {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-inline-end: 2.5rem;
+    cursor: pointer;
+  }
+
+  .glass-select::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 1rem;
+    inset-inline-start: auto;
+    inset-inline-end: 1rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-top: -0.375rem;
+    border-right: 1.5px solid;
+    border-bottom: 1.5px solid;
+    color: rgb(var(--lg-c-ink-2));
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+
+  /* iOS zooms into a focused control whose text is under 16px. */
+  @media (pointer: coarse) {
+    .glass-field .glass-input {
+      font-size: 1rem;
+      line-height: 1.5rem;
+    }
+  }
+
   /* Small chip / badge: thin, pill. */
   .glass-chip {
     --lg-surface-blur: var(--lg-blur-thin);
@@ -376,6 +499,204 @@
     font-size: 0.75rem;
     line-height: 1rem;
     font-weight: 600;
+  }
+
+  /* Toasts (<GlassToasts />): a stack at the top (or bottom) of the viewport, clear of the
+     notch and the home indicator. The stack lets taps through to the page; only the toasts
+     take them. Margins, not flex gap, which needs Safari 14.1. */
+  .glass-toasts {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: max(env(safe-area-inset-top), 0.75rem) max(env(safe-area-inset-right), 1rem) 0
+      max(env(safe-area-inset-left), 1rem);
+    pointer-events: none;
+  }
+
+  .glass-toasts-bottom {
+    top: auto;
+    bottom: 0;
+    padding-top: 0;
+    padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
+  }
+
+  /* The two live regions (status, then alert). Never display: none, even when empty: a live
+     region that is not rendered is not listening. */
+  .glass-toasts-region {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+
+  .glass-toast + .glass-toast,
+  .glass-toasts-region:not(:empty) + .glass-toasts-region:not(:empty) {
+    margin-top: 0.5rem;
+  }
+
+  /* A pill while it holds one line; a rounded box when the message wraps. */
+  .glass-toast {
+    --lg-surface-blur: var(--lg-blur-thick);
+    --lg-shadow: var(--lg-shadow-lg);
+    display: flex;
+    align-items: center;
+    max-width: 28rem;
+    min-height: 44px;
+    padding: 0.625rem 1.25rem;
+    border-radius: 22px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    pointer-events: auto;
+    animation: lg-pop var(--lg-duration) var(--lg-ease-spring) both;
+    transform-origin: top center;
+  }
+
+  .glass-toasts-bottom .glass-toast {
+    transform-origin: bottom center;
+  }
+
+  /* Danger: the solid danger fill. */
+  .glass-toast-danger {
+    --lg-fill: var(--lg-danger-fill);
+    --lg-rim: rgba(255, 255, 255, 0.28);
+    --lg-rim-low: rgba(255, 255, 255, 0);
+    --lg-edge: transparent;
+    --lg-surface-sheen: none;
+    color: #fff;
+  }
+
+  .glass-toast-message {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  /* 44px target, pulled into the padding so the toast stays 44px tall. */
+  .glass-toast-dismiss {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-top: -0.625rem;
+    margin-bottom: -0.625rem;
+    margin-inline-start: 0.25rem;
+    margin-inline-end: -1rem;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    color: inherit;
+    background-color: transparent;
+    cursor: pointer;
+    transition: background-color var(--lg-duration-fast) ease;
+  }
+
+  .glass-toast-dismiss:hover {
+    background-color: rgba(127, 127, 127, 0.18);
+  }
+
+  .glass-toast-dismiss:focus-visible {
+    outline: 2px solid var(--lg-accent, var(--color-primary, #0a84ff));
+    outline-offset: -2px;
+  }
+
+  .glass-toast-danger .glass-toast-dismiss:focus-visible {
+    outline-color: currentColor;
+  }
+
+  /* Tabs (<GlassTabList />): a pill track that scrolls sideways, without a scrollbar, when
+     the tabs do not fit. The selected tab is a raised pill. Focus rings sit inside the tabs,
+     where the scrolling track cannot clip them. */
+  .glass-tabs {
+    --lg-surface-blur: var(--lg-blur-thin);
+    --lg-shadow: var(--lg-shadow-sm);
+    display: flex;
+    width: max-content;
+    max-width: 100%;
+    padding: 0.25rem;
+    border-radius: 9999px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .glass-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .glass-tabs[aria-orientation='vertical'] {
+    flex-direction: column;
+    border-radius: var(--lg-radius-lg);
+  }
+
+  .glass-tab {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: 44px;
+    padding: 0.5rem 1rem;
+    border: 0;
+    border-radius: 9999px;
+    font-family: inherit;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    white-space: nowrap;
+    color: inherit;
+    background-color: transparent;
+    cursor: pointer;
+    transition:
+      background-color var(--lg-duration-fast) ease,
+      box-shadow var(--lg-duration-fast) ease;
+  }
+
+  /* Concentric with the track's corners. */
+  .glass-tabs[aria-orientation='vertical'] .glass-tab {
+    justify-content: flex-start;
+    border-radius: calc(var(--lg-radius-lg) - 0.25rem);
+  }
+
+  .glass-tab:not(:disabled):hover {
+    background-color: rgb(var(--lg-c-line) / 0.06);
+  }
+
+  /* Selected: raised, outlined and bolder, not only a different colour. */
+  .glass-tab[aria-selected='true'] {
+    font-weight: 600;
+    color: rgb(var(--lg-c-ink));
+    background-color: rgb(var(--lg-c-raised));
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--lg-c-line) / 0.08),
+      0 1px 3px rgb(0 0 0 / 0.12);
+  }
+
+  .glass-tab:focus-visible {
+    outline: 2px solid var(--lg-accent, var(--color-primary, #0a84ff));
+    outline-offset: -2px;
+  }
+
+  .glass-tab:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  .glass-tab-panel:focus-visible {
+    outline: 2px solid var(--lg-accent, var(--color-primary, #0a84ff));
+    outline-offset: 2px;
+  }
+
+  /* Stays hidden even if a class of yours sets `display` on the panel. */
+  .glass-tab-panel[hidden] {
+    display: none;
   }
 
   /* ── Tones ──────────────────────────────────────────────────────────── */
@@ -432,8 +753,8 @@
   }
 
   .glass-danger {
-    --lg-fill: var(--lg-danger);
-    --lg-fill-hover: var(--lg-danger-strong);
+    --lg-fill: var(--lg-danger-fill);
+    --lg-fill-hover: var(--lg-danger-fill-strong);
   }
 
   /* ── Thickness ──────────────────────────────────────────────────────── */
@@ -669,6 +990,71 @@
     user-select: none;
   }
 
+  /* ── Confirm (<GlassConfirm />, or a <dialog class="glass-confirm">) ─── */
+  /* A centred box on every width: a question has to be answered, so it is never a sheet to
+     swipe away. The vh line is for engines without dvh (before Safari 15.4). */
+  dialog.glass-confirm {
+    width: 100%;
+    max-width: min(28rem, calc(100% - 2rem));
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 1.5rem;
+    border: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--lg-radius-xl);
+    color: rgb(var(--lg-c-ink));
+    background-color: var(--lg-sheet-fill, rgb(var(--lg-c-paper)));
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--lg-c-line) / 0.1),
+      var(--lg-shadow-lg);
+  }
+
+  dialog.glass-confirm[open] {
+    animation: lg-sheet-in var(--lg-duration) var(--lg-ease-spring) both;
+  }
+
+  dialog.glass-confirm:focus {
+    outline: none;
+  }
+
+  /* With a fallback: before Chrome 122, ::backdrop inherits no custom properties. */
+  dialog.glass-confirm::backdrop {
+    background-color: var(--lg-scrim, rgba(0, 0, 0, 0.4));
+  }
+
+  .glass-confirm-title {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+    color: rgb(var(--lg-c-ink));
+  }
+
+  .glass-confirm-message {
+    margin-top: 0.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    color: rgb(var(--lg-c-ink-2));
+  }
+
+  .glass-confirm-details {
+    margin-top: 1rem;
+  }
+
+  /* Side by side when they fit, one above the other when they do not. */
+  .glass-confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+
+  .glass-confirm-actions > * {
+    flex: 1 1 8rem;
+  }
+
   /* ── Keyframes ──────────────────────────────────────────────────────── */
   /* Pop-ins animate transform only: an element with opacity < 1 can't sample its
      backdrop in Chromium, so fading would show unblurred content until it settles. */
@@ -711,8 +1097,12 @@
     .glass-menu-item,
     .glass-sheet,
     .glass-scrim,
+    .glass-toast,
+    .glass-toast-dismiss,
+    .glass-tab,
     dialog.glass-dialog[open],
-    dialog.glass-dialog::backdrop {
+    dialog.glass-dialog::backdrop,
+    dialog.glass-confirm[open] {
       animation: none;
       transition: none;
     }

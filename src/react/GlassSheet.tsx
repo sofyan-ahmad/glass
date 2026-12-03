@@ -5,7 +5,9 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react';
+import { CloseIcon } from './CloseIcon';
 import { cx } from './cx';
+import { closeDialog, openDialog } from './dialog';
 import { useSwipeToClose } from './swipe';
 
 export interface GlassSheetProps {
@@ -35,20 +37,6 @@ const isOutside = (e: ReactMouseEvent<HTMLDialogElement>) => {
   const r = e.currentTarget.getBoundingClientRect();
   return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
 };
-
-function CloseIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M6 18 18 6M6 6l12 12"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 /**
  * A modal sheet on a native <dialog>: the browser makes the page inert, keeps focus inside,
@@ -80,16 +68,12 @@ export function GlassSheet({
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog || open === dialog.hasAttribute('open')) return;
-    // Feature-checked: older engines and jsdom lack showModal/close.
     if (open) {
-      if (typeof dialog.showModal === 'function') dialog.showModal();
-      else dialog.setAttribute('open', '');
+      openDialog(dialog);
       dialog.focus({ preventScroll: true });
       if (bodyRef.current) bodyRef.current.scrollTop = 0;
-    } else if (typeof dialog.close === 'function') {
-      dialog.close();
     } else {
-      dialog.removeAttribute('open');
+      closeDialog(dialog);
     }
   }, [open]);
 
