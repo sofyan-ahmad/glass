@@ -77,14 +77,28 @@
      which glass.css lets win by source order; :where() keeps it out of the specificity. */
   :where(.dark, [data-theme='dark'])
     .glass-menu:where(
-      :not(.glass-dark, .glass-clear, .glass-tinted, .glass-tinted-secondary, .glass-danger)
+      :not(
+        .glass-dark,
+        .glass-clear,
+        .glass-tinted,
+        .glass-tinted-secondary,
+        .glass-danger,
+        .glass-success
+      )
     ) {
     --lg-fill: rgba(36, 36, 40, 0.88);
   }
 
   :where(.dark, [data-theme='dark'])
     .glass-sheet:where(
-      :not(.glass-dark, .glass-clear, .glass-tinted, .glass-tinted-secondary, .glass-danger)
+      :not(
+        .glass-dark,
+        .glass-clear,
+        .glass-tinted,
+        .glass-tinted-secondary,
+        .glass-danger,
+        .glass-success
+      )
     ) {
     --lg-fill: rgba(30, 30, 34, 0.92);
   }

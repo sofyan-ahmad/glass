@@ -1,7 +1,8 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { cx } from './cx';
 
-export type GlassButtonVariant = 'glass' | 'dark' | 'clear' | 'primary' | 'secondary' | 'danger';
+export type GlassButtonVariant =
+  'glass' | 'dark' | 'clear' | 'primary' | 'secondary' | 'danger' | 'success';
 export type GlassButtonSize = 'sm' | 'md' | 'lg';
 
 const VARIANT_CLASS: Record<GlassButtonVariant, string | undefined> = {
@@ -11,6 +12,7 @@ const VARIANT_CLASS: Record<GlassButtonVariant, string | undefined> = {
   primary: 'glass-tinted',
   secondary: 'glass-tinted-secondary',
   danger: 'glass-danger',
+  success: 'glass-success',
 };
 
 const SIZE_CLASS: Record<GlassButtonSize, string | undefined> = {

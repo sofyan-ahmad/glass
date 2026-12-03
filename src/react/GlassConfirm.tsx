@@ -11,10 +11,16 @@ import {
 } from 'react';
 import { cx } from './cx';
 import { canShowModal, closeDialog, openDialog } from './dialog';
-import { GlassButton } from './GlassButton';
+import { GlassButton, type GlassButtonVariant } from './GlassButton';
 import { renders } from './node';
 
-export type GlassConfirmTone = 'neutral' | 'danger';
+export type GlassConfirmTone = 'neutral' | 'danger' | 'success';
+
+const CONFIRM_VARIANT: Record<GlassConfirmTone, GlassButtonVariant> = {
+  neutral: 'primary',
+  danger: 'danger',
+  success: 'success',
+};
 
 export interface GlassConfirmProps {
   open: boolean;
@@ -28,7 +34,11 @@ export interface GlassConfirmProps {
   message?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
-  /** `danger` for what is hard to undo: a red confirm button, and focus starts on Cancel. */
+  /**
+   * `danger` for what is hard to undo: a red confirm button, and focus starts on Cancel.
+   * `success` for a positive outcome (publish, approve): a green confirm button, and focus
+   * starts on it, as with `neutral`.
+   */
   tone?: GlassConfirmTone;
   confirmDisabled?: boolean;
   /** Shown between the message and the buttons: more details, or an input. */
@@ -62,9 +72,9 @@ const useIsomorphicLayoutEffect = typeof document === 'undefined' ? useEffect : 
  * inside and returns to the opener on close. It must be answered: Esc cancels, a tap on the
  * backdrop does nothing.
  *
- * Focus starts on the confirm button, or on Cancel when `tone` is `danger` (or confirm is
- * disabled), so a stray Enter never does the irreversible thing. An element in `children`
- * with `autoFocus` (or `autofocus`) keeps focus instead.
+ * Focus starts on the confirm button (for `neutral` and `success`), or on Cancel when `tone`
+ * is `danger` (or confirm is disabled), so a stray Enter never does the irreversible thing.
+ * An element in `children` with `autoFocus` (or `autofocus`) keeps focus instead.
  */
 export function GlassConfirm({
   open,
@@ -167,7 +177,7 @@ export function GlassConfirm({
             </GlassButton>
             <GlassButton
               ref={confirmRef}
-              variant={tone === 'danger' ? 'danger' : 'primary'}
+              variant={CONFIRM_VARIANT[tone]}
               disabled={confirmDisabled}
               onClick={onConfirm}
             >

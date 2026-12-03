@@ -44,4 +44,12 @@ describe('GlassButton', () => {
     expect(button.className).toBe('glass-btn glass-tinted glass-btn-lg glass-block');
     expect(button.getAttribute('type')).toBe('submit');
   });
+
+  it('gives the success variant the solid green tone', () => {
+    render(<GlassButton variant="success">Publish</GlassButton>);
+
+    expect(screen.getByRole('button', { name: 'Publish' }).className).toBe(
+      'glass-btn glass-success',
+    );
+  });
 });

@@ -58,24 +58,24 @@ colours.
 
 ### Classes
 
-| Class                                                                                 | What                                       |
-| ------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `glass`                                                                               | The base material                          |
-| `glass-btn` (+ `glass-btn-sm`, `glass-btn-lg`, `glass-block`)                         | Button, 44px touch target                  |
-| `glass-menu`, `glass-menu-item`, `glass-menu-separator`                               | Popover menus                              |
-| `glass-menu-floating`, `glass-menu-label`, `glass-menu-item-danger`                   | The dropdown menu (use `<GlassMenu>`)      |
-| `glass-sheet`, `glass-scrim`                                                          | A panel and backdrop you position yourself |
-| `glass-dialog`                                                                        | The `<dialog>` sheet (use `<GlassSheet>`)  |
-| `glass-confirm`                                                                       | The confirm dialog (use `<GlassConfirm>`)  |
-| `glass-toasts`, `glass-toast` (+ `glass-toast-danger`, `glass-toast-dismiss`)         | Toasts (use `<GlassToasts>`)               |
-| `glass-tabs`, `glass-tab`, `glass-tab-panel`                                          | Tabs (use `<GlassTabs>`)                   |
-| `glass-input`, `glass-chip`                                                           | Text field, badge                          |
-| `glass-field` (+ `-label`, `-hint`, `-error`), `glass-select`                         | Labelled fields (use `<GlassInput>`, ...)  |
-| `glass-dark`, `glass-clear`, `glass-tinted`, `glass-tinted-secondary`, `glass-danger` | Tones                                      |
-| `glass-thin`, `glass-thick`, `glass-flat`                                             | Thickness                                  |
-| `glass-sm`, `glass-lg`, `glass-xl`, `glass-pill`                                      | Shape                                      |
-| `glass-interactive`, `glass-lift`, `glass-refract`                                    | Press/hover, float on hover, refraction    |
-| `glass-canvas`                                                                        | Neutral page background                    |
+| Class                                                                                                  | What                                       |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| `glass`                                                                                                | The base material                          |
+| `glass-btn` (+ `glass-btn-sm`, `glass-btn-lg`, `glass-block`)                                          | Button, 44px touch target                  |
+| `glass-menu`, `glass-menu-item`, `glass-menu-separator`                                                | Popover menus                              |
+| `glass-menu-floating`, `glass-menu-label`, `glass-menu-item-danger`                                    | The dropdown menu (use `<GlassMenu>`)      |
+| `glass-sheet`, `glass-scrim`                                                                           | A panel and backdrop you position yourself |
+| `glass-dialog`                                                                                         | The `<dialog>` sheet (use `<GlassSheet>`)  |
+| `glass-confirm`                                                                                        | The confirm dialog (use `<GlassConfirm>`)  |
+| `glass-toasts`, `glass-toast` (+ `glass-toast-danger`, `glass-toast-dismiss`)                          | Toasts (use `<GlassToasts>`)               |
+| `glass-tabs`, `glass-tab`, `glass-tab-panel`                                                           | Tabs (use `<GlassTabs>`)                   |
+| `glass-input`, `glass-chip`                                                                            | Text field, badge                          |
+| `glass-field` (+ `-label`, `-hint`, `-error`), `glass-select`                                          | Labelled fields (use `<GlassInput>`, ...)  |
+| `glass-dark`, `glass-clear`, `glass-tinted`, `glass-tinted-secondary`, `glass-danger`, `glass-success` | Tones                                      |
+| `glass-thin`, `glass-thick`, `glass-flat`                                                              | Thickness                                  |
+| `glass-sm`, `glass-lg`, `glass-xl`, `glass-pill`                                                       | Shape                                      |
+| `glass-interactive`, `glass-lift`, `glass-refract`                                                     | Press/hover, float on hover, refraction    |
+| `glass-canvas`                                                                                         | Neutral page background                    |
 
 ### Theming
 
@@ -93,6 +93,11 @@ The accent colours (`--lg-accent`, `--lg-accent-strong`, `--lg-accent-2`,
 `--lg-accent-2-strong`) and the sheet fill (`--lg-sheet-fill`) are resolved where they are
 used, so they follow `--color-primary`, `--color-secondary` and the `--lg-c-*` neutrals
 wherever those are set, not only on `:root`.
+
+The solid danger and success tones (`glass-danger`, `glass-success`, and the `danger` and
+`success` variants of `<GlassButton>`) fill with `--lg-danger-fill` and `--lg-success-fill`,
+and with `--lg-danger-fill-strong` and `--lg-success-fill-strong` on hover. Each keeps white
+text at 4.5:1 or more (WCAG 1.4.3); keep that if you change them.
 
 See the top of [`src/glass.css`](src/glass.css) for the full list.
 
@@ -249,8 +254,10 @@ dismissToast(id); // or dismissToast() for all of them
 
 A question that has to be answered, on a native `<dialog>` with `role="alertdialog"`. Esc
 cancels; a tap outside does nothing. Focus starts on the confirm button, or on Cancel when
-`tone="danger"`, so a stray Enter never deletes anything. Put `autoFocus` on an element in
-`children` to start there instead. Focus returns to the opener on close.
+`tone="danger"`, so a stray Enter never deletes anything. `tone="success"` gives the confirm
+button the green success look for a positive outcome (publish, approve), with focus on it as
+for the default `neutral`. Put `autoFocus` on an element in `children` to start there
+instead. Focus returns to the opener on close.
 
 ```tsx
 import { GlassConfirm, useGlassConfirm } from '@sofyan/glass/react';

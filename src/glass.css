@@ -42,6 +42,10 @@
        White on --lg-danger is only 3.6:1, so that one stays for edges and rings. */
     --lg-danger-fill: #d70015;
     --lg-danger-fill-strong: #b00012;
+    /* Success as a fill under white text (buttons): 5.1:1 and 6.7:1 (WCAG 1.4.3). White on
+       the iOS system green (#34c759) is only 2.2:1, so these are darker. */
+    --lg-success-fill: #1a7f37;
+    --lg-success-fill-strong: #156a2e;
     /* Danger as text (field errors). --lg-danger is a fill and too light for text; this one
        has 4.5:1 or more on the paper and canvas neutrals (WCAG 1.4.3). dark.css retunes it. */
     --lg-danger-text: #d70015;
@@ -830,7 +834,8 @@
   /* Solid tones for primary actions. */
   .glass-tinted,
   .glass-tinted-secondary,
-  .glass-danger {
+  .glass-danger,
+  .glass-success {
     --lg-rim: rgba(255, 255, 255, 0.28);
     --lg-rim-low: rgba(255, 255, 255, 0);
     --lg-edge: transparent;
@@ -852,6 +857,11 @@
   .glass-danger {
     --lg-fill: var(--lg-danger-fill);
     --lg-fill-hover: var(--lg-danger-fill-strong);
+  }
+
+  .glass-success {
+    --lg-fill: var(--lg-success-fill);
+    --lg-fill-hover: var(--lg-success-fill-strong);
   }
 
   /* ── Thickness ──────────────────────────────────────────────────────── */

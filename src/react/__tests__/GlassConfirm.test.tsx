@@ -224,6 +224,17 @@ describe('GlassConfirm', () => {
     expect(screen.getByRole('button', { name: 'Delete' })).toHaveClass('glass-btn', 'glass-danger');
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass('glass-btn');
   });
+
+  it('gives the confirm button the success look and focuses it when the tone is success', () => {
+    const { open } = setup({ tone: 'success', confirmLabel: 'Publish' });
+
+    open();
+
+    const confirm = screen.getByRole('button', { name: 'Publish' });
+    expect(confirm).toHaveClass('glass-btn', 'glass-success');
+    expect(confirm).not.toHaveClass('glass-tinted');
+    expect(confirm).toHaveFocus();
+  });
 });
 
 describe('useGlassConfirm', () => {
