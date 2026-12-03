@@ -20,7 +20,7 @@ export interface GlassSheetProps {
   eyebrow?: ReactNode;
   /** Accessible name of the close button. Translate it. */
   closeLabel?: string;
-  /** Pull down to close in the phone (bottom sheet) layout. Default true. */
+  /** Pull down to close in sheet mode (the bottom-sheet layout). Default true. */
   swipeToClose?: boolean;
   /** Content pinned under the scrolling body, e.g. actions. */
   footer?: ReactNode;
@@ -40,10 +40,11 @@ const isOutside = (e: ReactMouseEvent<HTMLDialogElement>) => {
 
 /**
  * A modal sheet on a native <dialog>: the browser makes the page inert, keeps focus inside,
- * closes on Esc and returns focus to the opener. Centred from 640px up; on phones a bottom
- * sheet with a grabber that can be pulled down to close. On phones the ✕ is hidden, like a
- * native sheet: a tap outside is the single-tap alternative to the swipe (WCAG 2.5.1 and
- * 2.5.7), and the button stays for screen readers and keyboards.
+ * closes on Esc and returns focus to the opener. A centred card; in sheet mode
+ * (`GLASS_SHEET_MEDIA`: phones, and touch tablets up to 1024px) a bottom sheet with a grabber
+ * that can be pulled down to close. There the ✕ is hidden, like a native sheet: a tap
+ * outside is the single-tap alternative to the swipe (WCAG 2.5.1 and 2.5.7), and the button
+ * stays for screen readers and keyboards.
  *
  * Opening focuses the dialog itself rather than the close button, so screen readers start
  * at the title and no focus ring flashes on the ✕ for touch users.

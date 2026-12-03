@@ -19,7 +19,7 @@
  *   - no backdrop-filter support      → denser fill
  *   - prefers-reduced-transparency    → near-opaque fill, no blur
  *   - prefers-contrast: more          → solid edges, no sheen
- *   - prefers-reduced-motion          → no lift, press or slide animations
+ *   - prefers-reduced-motion          → no lift, press, slide or spin animations
  */
 
 @layer theme, base, components, utilities;
@@ -653,14 +653,36 @@
     transform-origin: bottom center;
   }
 
-  /* Danger: the solid danger fill. */
-  .glass-toast-danger {
-    --lg-fill: var(--lg-danger-fill);
+  /* Danger and success: the solid fill of their tone. */
+  .glass-toast-danger,
+  .glass-toast-success {
     --lg-rim: rgba(255, 255, 255, 0.28);
     --lg-rim-low: rgba(255, 255, 255, 0);
     --lg-edge: transparent;
     --lg-surface-sheen: none;
     color: #fff;
+  }
+
+  .glass-toast-danger {
+    --lg-fill: var(--lg-danger-fill);
+  }
+
+  .glass-toast-success {
+    --lg-fill: var(--lg-success-fill);
+  }
+
+  /* A busy toast's spinner: an arc in the text colour. Decorative; the message says what is
+     happening. */
+  .glass-toast-spinner {
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: 1rem;
+    height: 1rem;
+    margin-inline-end: 0.625rem;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 9999px;
+    animation: lg-spin 0.8s linear infinite;
   }
 
   .glass-toast-message {
@@ -699,7 +721,8 @@
     outline-offset: -2px;
   }
 
-  .glass-toast-danger .glass-toast-dismiss:focus-visible {
+  .glass-toast-danger .glass-toast-dismiss:focus-visible,
+  .glass-toast-success .glass-toast-dismiss:focus-visible {
     outline-color: currentColor;
   }
 
@@ -920,8 +943,8 @@
   }
 
   /* ── Dialog sheet (<GlassSheet />, or a <dialog class="glass-dialog">) ──── */
-  /* Centred card from 640px up; a bottom sheet on phones. The header and grabber drag the
-     sheet; the body scrolls. */
+  /* A centred card; a bottom sheet in sheet mode (phones and touch tablets, see below). The
+     header and grabber drag the sheet; the body scrolls. */
   dialog.glass-dialog {
     width: 100%;
     max-width: var(--lg-sheet-max-width);
@@ -1037,11 +1060,17 @@
     border-top: 1px solid rgb(var(--lg-c-line) / 0.08);
   }
 
-  @media (max-width: 639.98px) {
+  /* Sheet mode: phones, plus touch-first screens up to 1024px wide (tablets). A mouse-driven
+     window of that width keeps the centred card. This query must stay the same string as
+     GLASS_SHEET_MEDIA in src/react/swipe.ts (the swipe hook's default); a test checks. */
+  @media (max-width: 639.98px), (pointer: coarse) and (max-width: 1023.98px) {
     dialog.glass-dialog[open] {
-      max-width: none;
+      /* Docked to the bottom, at most --lg-sheet-max-width wide and centred, like Material 3's
+         bottom sheet on larger screens. Narrower screens get it edge to edge: a modal dialog
+         is position: fixed, so the width: 100% above is the viewport's. */
+      max-width: var(--lg-sheet-max-width);
       max-height: var(--lg-sheet-max-height);
-      margin: auto 0 0;
+      margin: auto auto 0;
       border-radius: var(--lg-radius-sheet) var(--lg-radius-sheet) 0 0;
       /* Slides up on open. A keyframe animation, not a transition from @starting-style:
          iOS Safari could leave that transition stuck part way. */
@@ -1070,7 +1099,7 @@
       padding-top: 0.5rem;
     }
 
-    /* Like a native sheet: no ✕ on phones. A pull down or a tap outside closes it. The
+    /* Like a native sheet: no ✕ in sheet mode. A pull down or a tap outside closes it. The
        button stays for screen readers, and shows when the keyboard focuses it. */
     .glass-dialog-close:not(:focus-visible) {
       position: absolute;
@@ -1204,6 +1233,12 @@
     }
   }
 
+  @keyframes lg-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
   /* ── Reduced motion (last, so it wins over everything above) ────────── */
   @media (prefers-reduced-motion: reduce) {
     .glass-btn,
@@ -1216,6 +1251,7 @@
     .glass-scrim,
     .glass-toast,
     .glass-toast-dismiss,
+    .glass-toast-spinner,
     .glass-tab,
     dialog.glass-dialog[open],
     dialog.glass-dialog::backdrop,

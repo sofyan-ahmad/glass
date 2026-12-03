@@ -21,6 +21,16 @@ export const SLIDE_AWAY_MS = SETTLE_MS + 60;
  * is still open by then (the owner kept it, e.g. to ask "discard changes?"), it comes back.
  */
 export const REOPEN_AFTER_MS = 250;
+/**
+ * Sheet mode: when a sheet is a bottom sheet. Phones, plus touch-first screens up to 1024px
+ * wide (tablets); a mouse-driven window of that width keeps the centred card. The default
+ * `media` of `useSwipeToClose`, exported so an app can match the same breakpoint in JS.
+ *
+ * Must stay the same string as the sheet-mode `@media` of `.glass-dialog` in glass.css (and
+ * the `lg-sheet` variant in tailwind.css); a test checks.
+ */
+export const GLASS_SHEET_MEDIA =
+  '(max-width: 639.98px), (pointer: coarse) and (max-width: 1023.98px)';
 
 const SETTLE_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
@@ -85,7 +95,7 @@ export interface SwipeToCloseOptions {
    * `data-closing`. Style the backdrop with it, so the dim is gone before the close.
    */
   onClose: () => void;
-  /** Media query for when the gesture applies. Default: the phone bottom-sheet layout. */
+  /** Media query for when the gesture applies. Default: `GLASS_SHEET_MEDIA` (sheet mode). */
   media?: string;
 }
 
@@ -132,7 +142,7 @@ interface Drag {
  */
 export function useSwipeToClose(
   sheetRef: RefObject<HTMLElement | null>,
-  { enabled, scrollRef, onClose, media = '(max-width: 639.98px)' }: SwipeToCloseOptions,
+  { enabled, scrollRef, onClose, media = GLASS_SHEET_MEDIA }: SwipeToCloseOptions,
 ): void {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;

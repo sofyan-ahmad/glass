@@ -48,6 +48,11 @@ export type {
   GlassTabsOrientation,
 } from './GlassTabs';
 export { GlassToasts, toast, dismissToast } from './GlassToast';
-export type { GlassToastsProps, GlassToastOptions, GlassToastTone } from './GlassToast';
-export { useSwipeToClose, shouldClose } from './swipe';
+export type {
+  GlassToastsProps,
+  GlassToastOptions,
+  GlassToastTone,
+  GlassToastId,
+} from './GlassToast';
+export { useSwipeToClose, shouldClose, GLASS_SHEET_MEDIA } from './swipe';
 export type { SwipeToCloseOptions, ReleaseState } from './swipe';

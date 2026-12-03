@@ -1,7 +1,13 @@
 import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { GlassSheet } from '../GlassSheet';
-import { DRAG_SLOP_PX, REOPEN_AFTER_MS, SETTLE_MS, SLIDE_AWAY_MS } from '../swipe';
+import {
+  DRAG_SLOP_PX,
+  GLASS_SHEET_MEDIA,
+  REOPEN_AFTER_MS,
+  SETTLE_MS,
+  SLIDE_AWAY_MS,
+} from '../swipe';
 
 // jsdom has no layout: give the sheet a height so the distance rule can apply.
 const SHEET_HEIGHT = 400;
@@ -406,9 +412,9 @@ describe('GlassSheet', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('only drags in the bottom-sheet layout', () => {
+  it('does not drag outside sheet mode (a mouse-driven window)', () => {
     const matchMedia = vi.fn((query: string) => ({
-      matches: !query.includes('max-width'),
+      matches: query !== GLASS_SHEET_MEDIA,
       media: query,
     }));
     vi.stubGlobal('matchMedia', matchMedia);
@@ -416,7 +422,24 @@ describe('GlassSheet', () => {
       const { onClose } = setup();
       swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT, 5, 60);
       act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
+      expect(matchMedia).toHaveBeenCalledWith(GLASS_SHEET_MEDIA);
       expect(onClose).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('drags in sheet mode (a phone or touch tablet)', () => {
+    const matchMedia = vi.fn((query: string) => ({
+      matches: query === GLASS_SHEET_MEDIA,
+      media: query,
+    }));
+    vi.stubGlobal('matchMedia', matchMedia);
+    try {
+      const { onClose } = setup();
+      swipe(screen.getByText('Java Jazz'), 100, 100 + SHEET_HEIGHT / 2, 5, 60);
+      act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
+      expect(onClose).toHaveBeenCalledTimes(1);
     } finally {
       vi.unstubAllGlobals();
     }

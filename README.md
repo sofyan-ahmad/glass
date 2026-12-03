@@ -1,8 +1,9 @@
 # @sofyan/glass
 
 Liquid Glass for the web: a translucent material (CSS), React components, and a native
-`<dialog>` sheet that closes with a swipe down on phones. Toasts, a confirm dialog, tabs, a
-dropdown menu and labelled form fields come with it, so apps don't each keep their own.
+`<dialog>` sheet that closes with a swipe down on phones and tablets. Toasts, a confirm
+dialog, tabs, a dropdown menu and labelled form fields come with it, so apps don't each keep
+their own.
 
 - **CSS first.** Plain CSS in cascade layers. Works with Tailwind v4 (its utilities always
   win) and without Tailwind. An unlayered build is there too, for apps whose own CSS is
@@ -67,7 +68,7 @@ colours.
 | `glass-sheet`, `glass-scrim`                                                                           | A panel and backdrop you position yourself |
 | `glass-dialog`                                                                                         | The `<dialog>` sheet (use `<GlassSheet>`)  |
 | `glass-confirm`                                                                                        | The confirm dialog (use `<GlassConfirm>`)  |
-| `glass-toasts`, `glass-toast` (+ `glass-toast-danger`, `glass-toast-dismiss`)                          | Toasts (use `<GlassToasts>`)               |
+| `glass-toasts`, `glass-toast` (+ `-success`, `-danger`, `-spinner`, `-dismiss`)                        | Toasts (use `<GlassToasts>`)               |
 | `glass-tabs`, `glass-tab`, `glass-tab-panel`                                                           | Tabs (use `<GlassTabs>`)                   |
 | `glass-input`, `glass-chip`                                                                            | Text field, badge                          |
 | `glass-field` (+ `-label`, `-hint`, `-error`), `glass-select`                                          | Labelled fields (use `<GlassInput>`, ...)  |
@@ -94,10 +95,11 @@ The accent colours (`--lg-accent`, `--lg-accent-strong`, `--lg-accent-2`,
 used, so they follow `--color-primary`, `--color-secondary` and the `--lg-c-*` neutrals
 wherever those are set, not only on `:root`.
 
-The solid danger and success tones (`glass-danger`, `glass-success`, and the `danger` and
-`success` variants of `<GlassButton>`) fill with `--lg-danger-fill` and `--lg-success-fill`,
-and with `--lg-danger-fill-strong` and `--lg-success-fill-strong` on hover. Each keeps white
-text at 4.5:1 or more (WCAG 1.4.3); keep that if you change them.
+The solid danger and success tones (`glass-danger`, `glass-success`, the `danger` and
+`success` variants of `<GlassButton>`, and error and success toasts) fill with
+`--lg-danger-fill` and `--lg-success-fill`, and with `--lg-danger-fill-strong` and
+`--lg-success-fill-strong` on hover. Each keeps white text at 4.5:1 or more (WCAG 1.4.3);
+keep that if you change them.
 
 See the top of [`src/glass.css`](src/glass.css) for the full list.
 
@@ -154,24 +156,59 @@ import { Glass, GlassButton, GlassSheet } from '@sofyan/glass/react';
 A modal on a native `<dialog>`: the page goes inert, focus stays inside, Esc closes it and
 focus returns to the opener. A tap outside closes it too.
 
-- **Phones (< 640px):** a bottom sheet with a grabber. Pull it down to close: past a quarter
-  of its height, or with a quick flick. Otherwise it settles back. The header always drags;
-  the body, and any scrolling list inside it, drags only when scrolled to the top, so
+- **Phones, and touch tablets up to 1024px wide (sheet mode):** a bottom sheet with a
+  grabber, docked to the bottom of the screen. It is edge to edge on a phone, and at most
+  640px wide (`--lg-sheet-max-width`) and centred on a tablet. Pull it down to close: past a
+  quarter of its height, or with a quick flick. Otherwise it settles back. The header always
+  drags; the body, and any scrolling list inside it, drags only when scrolled to the top, so
   scrolling never closes it. The scrolling areas under the finger are found by themselves.
 - After a swipe, `onClose` runs once the sheet has slid away. If `open` is still true a
   moment later (say you ask "discard changes?" first), the sheet slides back.
-- On phones there is no visible ✕, like a native sheet: the grabber, a pull down or a tap
-  outside closes it. The close button is still there for screen readers and shows when the
-  keyboard focuses it.
+- In sheet mode there is no visible ✕, like a native sheet: the grabber, a pull down or a
+  tap outside closes it. The close button is still there for screen readers and shows when
+  the keyboard focuses it.
 - While a finger is on the sheet, the page behind stays still: the hook cancels the touch
   moves that have nothing to scroll (iOS Safari would pan the page otherwise). Mark a
   sideways scroller outside a scrolling area (in the header or footer, say) with
   `data-glass-no-drag`.
-- **640px and up:** a centred card. No swipe.
+- **Everywhere else** (1024px and wider, or 640px and wider with a mouse or trackpad): a
+  centred card. No swipe.
 - Opening focuses the dialog itself, so a screen reader starts at the title and no focus
   ring shows on the close button.
 - `swipeToClose={false}` turns the gesture off. Add `data-glass-no-drag` to an element to
   stop a drag starting on it (e.g. a horizontal carousel).
+
+### Sheet mode
+
+Sheet mode is one media query, exported as `GLASS_SHEET_MEDIA` from `@sofyan/glass/react`:
+
+```text
+(max-width: 639.98px), (pointer: coarse) and (max-width: 1023.98px)
+```
+
+`(pointer: coarse)` means the main pointer is a finger, so a narrow desktop window, or a
+touch laptop used with its trackpad, keeps the centred card. Use the constant to match the
+same breakpoint in JS (in the browser, e.g. in an effect):
+
+```ts
+import { GLASS_SHEET_MEDIA } from '@sofyan/glass/react';
+
+const sheetMode = window.matchMedia(GLASS_SHEET_MEDIA).matches;
+```
+
+With Tailwind v4, `tailwind.css` adds an `lg-sheet:` variant for the same query, for sheets
+of your own (`lg-sheet:rounded-b-none`, `lg-sheet:mt-auto`, ...). If you don't import
+`tailwind.css` (say, with the unlayered build), add the variant yourself. Use the block
+form: the one-line `@custom-variant lg-sheet (@media …);` splits the comma list into
+separate rules, and the tablet half comes out broken.
+
+```css
+@custom-variant lg-sheet {
+  @media (max-width: 639.98px), (pointer: coarse) and (max-width: 1023.98px) {
+    @slot;
+  }
+}
+```
 
 ### Use it on your own sheet
 
@@ -204,7 +241,8 @@ looks at the elements from the finger up to the panel (the panel too): one with
 `overflow-y` auto or scroll and more content than fits is a scrolling area, and while any
 of them is scrolled down, a pull scrolls it instead of moving the sheet. `scrollRef` is
 optional, for a scroller it cannot see that way (say, `overflow-y: hidden` scrolled by a
-script). The gesture applies below 640px; pass `media` to change that.
+script). The gesture applies in [sheet mode](#sheet-mode) (`GLASS_SHEET_MEDIA`); pass
+`media` to change that.
 
 Pass `enabled: false` once the sheet is closed. After `onClose` the hook keeps the sheet
 off-screen and clears its inline styles when `enabled` turns false; if that has not
@@ -231,24 +269,49 @@ When the backdrop is a parent element instead, select it with `:has()`:
 Mount `<GlassToasts />` once near the root, then call `toast()` from anywhere:
 
 ```tsx
-import { GlassToasts, toast, dismissToast } from '@sofyan/glass/react';
+import { GlassToasts, toast } from '@sofyan/glass/react';
 
 <GlassToasts dismissLabel={t('dismiss')} />; // position="bottom" to stack them at the bottom
 
-toast('Saved');
-const id = toast('Upload failed', { tone: 'danger' });
-dismissToast(id); // or dismissToast() for all of them
+toast('Link copied');
+toast.success('Profile saved');
+const id = toast.error('Upload failed'); // same as toast('Upload failed', { tone: 'danger' })
+toast.dismiss(id); // or toast.dismiss() for all of them; dismissToast() does the same
 ```
 
-- Neutral toasts are read politely (`role="status"`) and leave after 5 seconds
-  (`duration` in ms; `Infinity` or `0` keeps one, with a dismiss button). The clock stops
-  while the pointer is on the toast or focus is inside it.
-- `danger` toasts are read at once (`role="alert"`) and stay until dismissed: alerts that
-  vanish by themselves are easy to miss.
+Work in progress: show a loading toast, then replace it with the outcome by giving both the
+same `id`:
+
+```tsx
+toast.loading('Uploading…', { id: 'upload' });
+try {
+  await upload(file);
+  toast.success('Uploaded', { id: 'upload' });
+} catch {
+  toast.error('Upload failed', { id: 'upload' });
+}
+```
+
+- Three tones. `neutral` (the default) and `success` (green) toasts are read politely
+  (`role="status"`) and leave after 5 seconds (`duration` in ms; `Infinity` or `0` keeps
+  one, with a dismiss button). The clock stops while the pointer is on the toast or focus
+  is inside it.
+- `danger` toasts (`toast.error`) are read at once (`role="alert"`) and stay until
+  dismissed, whatever their `duration`: alerts that vanish by themselves are easy to miss.
+- `toast.loading` (or `busy: true`) shows a spinner before the message, is read politely,
+  and stays, with a dismiss button, until it is replaced or dismissed. Give it a `duration`
+  to let it leave by itself.
+- `id` replaces the toast showing with that id, in its place in the stack, or shows a new
+  one. The replacement is read again, its clock starts over, and it moves to the alert
+  region if it becomes an error. Use a string id of your own, or the id `toast()` returned:
+  the ids `toast()` makes up are numbers, so a string never clashes with them.
+- `toast.success`, `toast.error` and `toast.loading` take the same options as `toast()`;
+  the tone or spinner in their name wins over a `tone` or `busy` passed with them.
 - Both live regions are in the page from the start, so a screen reader is already listening
   when a toast arrives. Toasts never take focus.
-- At most three show at once; a fourth pushes out the oldest neutral one, so news never pushes out an error. The stack clears the notch and
-  the home indicator, and lets taps through to the page around the toasts.
+- At most three show at once; a fourth pushes out the oldest one that is not an error, so
+  news never pushes out an error. The stack clears the notch and the home indicator, and
+  lets taps through to the page around the toasts.
 
 ### `GlassConfirm`
 
@@ -451,6 +514,9 @@ With the unlayered build, the `lg-*` Tailwind colours (`bg-lg-paper`, ...) come 
   --color-lg-accent: var(--lg-accent, var(--color-primary, #0a84ff));
 }
 ```
+
+The `lg-sheet:` variant comes from `tailwind.css` too; [Sheet mode](#sheet-mode) has the
+block to add it yourself.
 
 Without React, use the [classes](#classes) in your templates:
 

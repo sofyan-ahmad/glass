@@ -5,7 +5,8 @@
  *   @import '@sofyan/glass/tailwind.css';
  *
  * It brings in the material (glass.css) and adds theme-aware `lg-*` colours that take an
- * opacity modifier: bg-lg-paper, text-lg-ink-2, border-lg-line/10, ...
+ * opacity modifier: bg-lg-paper, text-lg-ink-2, border-lg-line/10, ... It also adds the
+ * `lg-sheet:` variant, for sheet mode (see below).
  */
 @import './glass.css';
 
@@ -18,4 +19,15 @@
   --color-lg-ink-3: rgb(var(--lg-c-ink-3));
   --color-lg-line: rgb(var(--lg-c-line));
   --color-lg-accent: var(--lg-accent, var(--color-primary, #0a84ff));
+}
+
+/* `lg-sheet:` applies in sheet mode, where .glass-dialog is a bottom sheet: phones, plus
+   touch-first screens up to 1024px wide. The block form on purpose: the one-line
+   `@custom-variant name (@media …)` splits a comma list into separate rules and breaks it.
+   The query must stay the same string as in glass.css and GLASS_SHEET_MEDIA in
+   src/react/swipe.ts; a test checks. */
+@custom-variant lg-sheet {
+  @media (max-width: 639.98px), (pointer: coarse) and (max-width: 1023.98px) {
+    @slot;
+  }
 }

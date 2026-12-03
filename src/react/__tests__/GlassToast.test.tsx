@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
-import { GlassToasts, dismissToast, toast } from '../GlassToast';
+import { GlassToasts, dismissToast, toast, type GlassToastId } from '../GlassToast';
 
 /** The messages on screen, top to bottom. */
 const messages = () =>
@@ -201,7 +201,7 @@ describe('GlassToasts', () => {
 
   it('dismisses one toast by the id toast() returned, or all of them without an id', () => {
     render(<GlassToasts />);
-    let first = 0;
+    let first: GlassToastId = 0;
     act(() => {
       first = toast('one', { duration: Infinity });
       toast('two', { duration: Infinity });
@@ -213,6 +213,226 @@ describe('GlassToasts', () => {
     act(() => dismissToast());
 
     expect(messages()).toEqual([]);
+  });
+
+  it('puts a success toast in the status region, in green, and removes it after 5 seconds', () => {
+    render(<GlassToasts />);
+    act(() => {
+      toast.success('Saved');
+    });
+    const item = within(screen.getByRole('status')).getByText('Saved').closest('.glass-toast');
+    expect(item).toHaveClass('glass-toast-success');
+
+    act(() => vi.advanceTimersByTime(4999));
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1));
+
+    expect(screen.queryByText('Saved')).toBeNull();
+  });
+
+  it('puts toast.error in the alert region and keeps it, with a dismiss button', () => {
+    render(<GlassToasts />);
+    act(() => {
+      toast.error('Upload failed');
+    });
+
+    act(() => vi.advanceTimersByTime(60_000));
+
+    const item = within(screen.getByRole('alert'))
+      .getByText('Upload failed')
+      .closest('.glass-toast');
+    expect(item).toHaveClass('glass-toast-danger');
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
+  });
+
+  it('shows toast.loading with a hidden spinner, in the status region, until it is dismissed', () => {
+    render(<GlassToasts />);
+    act(() => {
+      toast.loading('Uploading…');
+    });
+
+    act(() => vi.advanceTimersByTime(60_000));
+
+    const item = within(screen.getByRole('status'))
+      .getByText('Uploading…')
+      .closest('.glass-toast')!;
+    expect(item.querySelector('.glass-toast-spinner')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
+  });
+
+  it('never marks a loading toast or its region aria-busy', () => {
+    render(<GlassToasts />);
+
+    act(() => {
+      toast.loading('Uploading…');
+    });
+
+    expect(document.querySelector('[aria-busy]')).toBeNull();
+  });
+
+  it('shows no spinner on a toast that is not busy', () => {
+    render(<GlassToasts />);
+
+    act(() => {
+      toast('Saved');
+      toast.success('Done');
+      toast.error('Failed');
+    });
+
+    expect(document.querySelector('.glass-toast-spinner')).toBeNull();
+  });
+
+  it('removes a loading toast after a duration it is given', () => {
+    render(<GlassToasts />);
+    act(() => {
+      toast.loading('Syncing…', { duration: 3000 });
+    });
+
+    act(() => vi.advanceTimersByTime(2999));
+    expect(screen.getByText('Syncing…')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1));
+
+    expect(screen.queryByText('Syncing…')).toBeNull();
+  });
+
+  it('replaces the toast with the same id in its place in the stack', () => {
+    render(<GlassToasts />);
+    act(() => {
+      toast('one', { duration: Infinity });
+      toast.loading('Uploading…', { id: 'upload' });
+      toast('three', { duration: Infinity });
+    });
+
+    act(() => {
+      toast.success('Uploaded', { id: 'upload' });
+    });
+
+    expect(messages()).toEqual(['one', 'Uploaded', 'three']);
+    expect(document.querySelector('.glass-toast-spinner')).toBeNull();
+  });
+
+  it('reads a replaced toast again: it enters its live region as a new node', () => {
+    render(<GlassToasts />);
+    act(() => {
+      toast.loading('Uploading…', { id: 'upload' });
+    });
+    const before = screen.getByText('Uploading…').closest('.glass-toast')!;
+
+    act(() => {
+      toast.loading('Uploading… 50%', { id: 'upload' });
+    });
+
+    const after = within(screen.getByRole('status')).getByText('Uploading… 50%');
+    expect(after.closest('.glass-toast')).not.toBe(before);
+    expect(before.isConnected).toBe(false);
+  });
+
+  it('moves a replaced toast to the alert region when it becomes an error', () => {
+    render(<GlassToasts />);
+    act(() => {
+      toast.loading('Uploading…', { id: 'upload' });
+    });
+
+    act(() => {
+      toast.error('Upload failed', { id: 'upload' });
+    });
+
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(within(screen.getByRole('alert')).getByText('Upload failed')).toBeInTheDocument();
+    expect(messages()).toEqual(['Upload failed']);
+  });
+
+  it('removes a loading toast replaced by a success toast 5 seconds after the replacement', () => {
+    render(<GlassToasts />);
+    act(() => {
+      toast.loading('Uploading…', { id: 'upload' });
+    });
+    act(() => vi.advanceTimersByTime(60_000));
+
+    act(() => {
+      toast.success('Uploaded', { id: 'upload' });
+    });
+
+    act(() => vi.advanceTimersByTime(4999));
+    expect(screen.getByText('Uploaded')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.queryByText('Uploaded')).toBeNull();
+  });
+
+  it('starts the clock over from the new duration when a toast is replaced', () => {
+    render(<GlassToasts />);
+    act(() => {
+      toast('Saving…', { id: 'save', duration: 1000 });
+    });
+    act(() => vi.advanceTimersByTime(800));
+
+    act(() => {
+      toast.success('Saved', { id: 'save' });
+    });
+
+    act(() => vi.advanceTimersByTime(4999));
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.queryByText('Saved')).toBeNull();
+  });
+
+  it('shows a new toast for an id that is not showing, which toast.dismiss(id) removes', () => {
+    render(<GlassToasts />);
+    let id: GlassToastId = 0;
+    act(() => {
+      id = toast.loading('Uploading…', { id: 'upload' });
+    });
+    expect(id).toBe('upload');
+    expect(messages()).toEqual(['Uploading…']);
+
+    act(() => toast.dismiss('upload'));
+
+    expect(messages()).toEqual([]);
+  });
+
+  it('never gives a new toast an id that a showing toast already has', () => {
+    render(<GlassToasts />);
+    let auto: GlassToastId = 0;
+    let next: GlassToastId = 0;
+
+    act(() => {
+      auto = toast('auto', { duration: Infinity });
+      toast('mine', { id: (auto as number) + 1, duration: Infinity });
+      next = toast('next', { duration: Infinity });
+    });
+
+    expect(next).not.toBe((auto as number) + 1);
+    expect(messages()).toEqual(['auto', 'mine', 'next']);
+  });
+
+  it('lets the tone or busy state a shorthand implies win over the options passed', () => {
+    render(<GlassToasts />);
+
+    act(() => {
+      toast.success('Saved', { tone: 'danger' });
+      toast.error('Failed', { tone: 'neutral' });
+      toast.loading('Loading…', { busy: false });
+    });
+
+    const saved = within(screen.getByRole('status')).getByText('Saved').closest('.glass-toast');
+    expect(saved).toHaveClass('glass-toast-success');
+    expect(within(screen.getByRole('alert')).getByText('Failed')).toBeInTheDocument();
+    const loading = screen.getByText('Loading…').closest('.glass-toast')!;
+    expect(loading.querySelector('.glass-toast-spinner')).not.toBeNull();
+  });
+
+  it('pushes out a loading or success toast before an error when over the limit', () => {
+    render(<GlassToasts />);
+
+    act(() => {
+      toast.error('failed');
+      toast.loading('loading');
+      toast.success('saved', { duration: Infinity });
+      toast('news', { duration: Infinity });
+    });
+
+    expect(messages()).toEqual(expect.arrayContaining(['failed', 'saved', 'news']));
+    expect(messages()).not.toContain('loading');
   });
 
   it('places the stack at the bottom when asked', () => {

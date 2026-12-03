@@ -6,6 +6,7 @@ import {
   CLOSE_DISTANCE_RATIO,
   CLOSE_VELOCITY,
   DRAG_SLOP_PX,
+  GLASS_SHEET_MEDIA,
   MIN_FLICK_PX,
   SLIDE_AWAY_MS,
 } from '../swipe';
@@ -35,6 +36,84 @@ describe('shouldClose', () => {
 
   it('never closes when the sheet is not pulled down', () => {
     expect(shouldClose({ offset: 0, height, velocity: 5 })).toBe(false);
+  });
+});
+
+describe('useSwipeToClose applies in sheet mode only', () => {
+  const SHEET_HEIGHT = 400;
+  const Y = 100;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  });
+  afterEach(() => {
+    cleanup(); // unmount first, so the hook's tidy-up timer is a fake one
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    document.body.replaceChildren();
+  });
+
+  /** jsdom has no matchMedia: stub one where only `query` matches (none for null). */
+  function matchOnly(query: string | null) {
+    const matchMedia = vi.fn((q: string) => ({ matches: q === query, media: q }));
+    vi.stubGlobal('matchMedia', matchMedia);
+    return matchMedia;
+  }
+
+  /** Mounts the hook on a bare panel and pulls it down well past the close distance. */
+  function mountAndPull(media?: string) {
+    const panel = document.createElement('div');
+    panel.textContent = 'Sheet';
+    document.body.append(panel);
+    vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({ height: SHEET_HEIGHT } as DOMRect);
+    const onClose = vi.fn();
+    renderHook(() => useSwipeToClose({ current: panel }, { enabled: true, onClose, media }));
+    const finger = (y: number) => ({ clientX: 100, clientY: y, identifier: 0, target: panel });
+
+    fireEvent.touchStart(panel, { touches: [finger(Y)] });
+    for (let i = 1; i <= 5; i++) {
+      vi.advanceTimersByTime(60);
+      fireEvent.touchMove(panel, { touches: [finger(Y + (SHEET_HEIGHT / 2) * (i / 5))] });
+    }
+    fireEvent.touchEnd(panel, { touches: [] });
+    act(() => vi.advanceTimersByTime(SLIDE_AWAY_MS));
+    return { panel, onClose };
+  }
+
+  it('checks GLASS_SHEET_MEDIA by default', () => {
+    const matchMedia = matchOnly(GLASS_SHEET_MEDIA);
+
+    mountAndPull();
+
+    expect(matchMedia).toHaveBeenCalledWith(GLASS_SHEET_MEDIA);
+  });
+
+  it('drags and closes while GLASS_SHEET_MEDIA matches (a phone or touch tablet)', () => {
+    matchOnly(GLASS_SHEET_MEDIA);
+
+    const { onClose } = mountAndPull();
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not drag while GLASS_SHEET_MEDIA does not match (a mouse-driven window)', () => {
+    matchOnly(null);
+
+    const { panel, onClose } = mountAndPull();
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(panel).not.toHaveAttribute('data-dragging');
+    expect(panel.style.transform).toBe('');
+  });
+
+  it('checks the media query it is given instead of the default', () => {
+    const custom = '(max-width: 479.98px)';
+    const matchMedia = matchOnly(custom);
+
+    const { onClose } = mountAndPull(custom);
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(matchMedia).not.toHaveBeenCalledWith(GLASS_SHEET_MEDIA);
   });
 });
 
