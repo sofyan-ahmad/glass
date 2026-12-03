@@ -110,6 +110,9 @@
     --lg-scrim: rgba(0, 0, 0, 0.4);
     --lg-sheet-max-height: 85dvh;
     --lg-sheet-max-width: 640px;
+    /* <GlassMenu>: above the page and the toasts (9999). A modal <dialog> is in the top layer,
+       above any z-index, so a menu opened inside one renders into it instead. */
+    --lg-z-menu: 10000;
   }
 
   /* Fallbacks that change tokens. */
@@ -323,6 +326,91 @@
     height: 1px;
     margin: 0.25rem 0.5rem;
     background: linear-gradient(90deg, transparent, rgba(15, 23, 42, 0.1), transparent);
+  }
+
+  /* <GlassMenu />: placed by script (top, left and max-height inline). The items scroll
+     inside .glass-menu-scroll rather than in the panel itself, so the rim stays put. */
+  .glass-menu-floating {
+    position: fixed;
+    z-index: var(--lg-z-menu, 10000);
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-width: 10rem;
+    max-width: calc(100vw - 1rem);
+    margin: 0;
+    transform-origin: top center;
+  }
+
+  /* Opened upward: it grows out of the anchor above it. */
+  .glass-menu-floating[data-side='top'] {
+    transform-origin: bottom center;
+    animation-name: lg-pop-above;
+  }
+
+  /* Focused only when a press lands on its padding: the items show where focus is. */
+  .glass-menu-floating:focus {
+    outline: none;
+  }
+
+  /* flex-auto, not flex-1, as in .glass-dialog-body (WebKit bug 281973). */
+  .glass-menu-scroll {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* 44px touch targets. Only in <GlassMenu />, so menus built from the classes keep their size. */
+  @media (pointer: coarse) {
+    .glass-menu-floating .glass-menu-item {
+      min-height: 44px;
+    }
+  }
+
+  /* Disabled items stay focusable (APG), so they are dimmed rather than hidden. */
+  .glass-menu-item[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .glass-menu-item[aria-disabled='true']:active {
+    transform: none;
+  }
+
+  .glass-menu-item-danger {
+    color: var(--lg-danger-text);
+  }
+
+  /* The tick of a checked radio or checkbox item, and an item's icon. */
+  .glass-menu-item-check,
+  .glass-menu-item-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .glass-menu-item-icon > svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .glass-menu-item-label {
+    min-width: 0;
+    flex: 1 1 auto;
+    text-align: start;
+  }
+
+  /* A heading over a group of items. */
+  .glass-menu-label {
+    padding: 0.5rem 0.875rem 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+    color: rgb(var(--lg-c-ink-2));
   }
 
   /* Modal surface + scrim (for overlays you position yourself; see .glass-dialog for the
@@ -720,6 +808,15 @@
     background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
   }
 
+  /* The light-mode danger text and ink are too dark on dark glass. */
+  .glass-dark .glass-menu-item-danger {
+    color: #ff6961;
+  }
+
+  .glass-dark .glass-menu-label {
+    color: rgba(255, 255, 255, 0.6);
+  }
+
   .glass-clear {
     --lg-fill: var(--lg-clear-fill);
     --lg-fill-hover: var(--lg-clear-fill-hover);
@@ -1067,6 +1164,15 @@
     }
   }
 
+  @keyframes lg-pop-above {
+    from {
+      transform: scale(0.92) translateY(6px);
+    }
+    to {
+      transform: scale(1) translateY(0);
+    }
+  }
+
   @keyframes lg-sheet-in {
     from {
       transform: scale(0.94) translateY(12px);
@@ -1094,6 +1200,7 @@
     .glass-interactive,
     .glass-lift,
     .glass-menu,
+    .glass-menu-floating[data-side],
     .glass-menu-item,
     .glass-sheet,
     .glass-scrim,

@@ -17,6 +17,26 @@ export type {
   GlassSelectProps,
 } from './GlassField';
 export { GlassFilter, supportsBackdropRefraction } from './GlassFilter';
+export {
+  GlassMenu,
+  GlassMenuItem,
+  GlassMenuRadioItem,
+  GlassMenuCheckboxItem,
+  GlassMenuSeparator,
+  GlassMenuLabel,
+  useGlassMenu,
+} from './GlassMenu';
+export type {
+  GlassMenuProps,
+  GlassMenuItemProps,
+  GlassMenuRadioItemProps,
+  GlassMenuCheckboxItemProps,
+  GlassMenuLabelProps,
+  GlassMenuAlign,
+  GlassMenuItemTone,
+  GlassMenuHook,
+  GlassMenuTriggerProps,
+} from './GlassMenu';
 export { GlassSheet } from './GlassSheet';
 export type { GlassSheetProps } from './GlassSheet';
 export { GlassTabs, GlassTabList, GlassTab, GlassTabPanel } from './GlassTabs';

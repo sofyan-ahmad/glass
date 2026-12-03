@@ -1,8 +1,8 @@
 # @sofyan/glass
 
 Liquid Glass for the web: a translucent material (CSS), React components, and a native
-`<dialog>` sheet that closes with a swipe down on phones. Toasts, a confirm dialog, tabs and
-labelled form fields come with it, so apps don't each keep their own.
+`<dialog>` sheet that closes with a swipe down on phones. Toasts, a confirm dialog, tabs, a
+dropdown menu and labelled form fields come with it, so apps don't each keep their own.
 
 - **CSS first.** Plain CSS in cascade layers. Works with Tailwind v4 (its utilities always
   win) and without Tailwind. An unlayered build is there too, for apps whose own CSS is
@@ -63,6 +63,7 @@ colours.
 | `glass`                                                                               | The base material                          |
 | `glass-btn` (+ `glass-btn-sm`, `glass-btn-lg`, `glass-block`)                         | Button, 44px touch target                  |
 | `glass-menu`, `glass-menu-item`, `glass-menu-separator`                               | Popover menus                              |
+| `glass-menu-floating`, `glass-menu-label`, `glass-menu-item-danger`                   | The dropdown menu (use `<GlassMenu>`)      |
 | `glass-sheet`, `glass-scrim`                                                          | A panel and backdrop you position yourself |
 | `glass-dialog`                                                                        | The `<dialog>` sheet (use `<GlassSheet>`)  |
 | `glass-confirm`                                                                       | The confirm dialog (use `<GlassConfirm>`)  |
@@ -313,6 +314,74 @@ Tab order. Hidden panels stay mounted, so they keep their state. The list is a g
 that scrolls sideways when the tabs don't fit, and is marked `data-glass-no-drag`, so inside
 a sheet a swipe along it never pulls the sheet. `<GlassTabs>` renders only its children, so
 the layout around the list and panels is yours.
+
+### Menu
+
+A dropdown menu (the APG menu button). `useGlassMenu` holds the state and wires the trigger;
+spread `trigger` on any button and `menu` on `<GlassMenu>`:
+
+```tsx
+import {
+  GlassButton,
+  GlassMenu,
+  GlassMenuItem,
+  GlassMenuRadioItem,
+  GlassMenuSeparator,
+  GlassMenuLabel,
+  useGlassMenu,
+} from '@sofyan/glass/react';
+
+function ChatActions() {
+  const m = useGlassMenu();
+  return (
+    <>
+      <GlassButton {...m.trigger}>Options</GlassButton>
+      <GlassMenu {...m.menu} align="end">
+        <GlassMenuItem icon={<CopyIcon />} onSelect={copyLink}>
+          Copy link
+        </GlassMenuItem>
+        <GlassMenuItem disabled>Pin</GlassMenuItem>
+        <GlassMenuSeparator />
+        <GlassMenuLabel>Sort by</GlassMenuLabel>
+        <GlassMenuRadioItem checked={sort === 'name'} onSelect={() => setSort('name')}>
+          Name
+        </GlassMenuRadioItem>
+        <GlassMenuRadioItem checked={sort === 'date'} onSelect={() => setSort('date')}>
+          Date
+        </GlassMenuRadioItem>
+        <GlassMenuSeparator />
+        <GlassMenuItem tone="danger" onSelect={deleteChat}>
+          Delete chat
+        </GlassMenuItem>
+      </GlassMenu>
+    </>
+  );
+}
+```
+
+- **Keys:** on the trigger, Enter, Space and Down open the menu on the first item, Up on the
+  last. In the menu, Up and Down move (wrapping), Home and End go to the ends, and a letter
+  goes to the next item that starts with it. Enter chooses and closes; Space on a radio or
+  checkbox item (`GlassMenuCheckboxItem`) checks it and keeps the menu open. Esc closes and
+  focus returns to the trigger; Tab closes and moves on from the trigger.
+- A click toggles the menu and focuses the first item, so the keys work at once. Choosing an
+  item runs `onSelect`, closes the menu and returns focus to the trigger (`keepOpen` keeps it
+  open). A press outside, a scroll outside the menu or a change of window width closes it.
+- Disabled items stay focusable and are read, but cannot be chosen (APG).
+- The menu is rendered into `<body>` after mount, so no `overflow: hidden` parent clips it,
+  and placed by script: below the trigger, or above when there is more room there, inside
+  the visible viewport (the iOS keyboard and pinch zoom included). A long menu scrolls inside.
+  `align="end"` lines up its end edge with the trigger's; both follow right-to-left layouts.
+  It sits above the page and the toasts (`--lg-z-menu`, default 10000). Inside an open
+  `<dialog>` it renders into the dialog, which a modal keeps above everything else.
+- Since it renders in `<body>`, a theme class on a wrapper (`class="dark"` on a `<div>`) does
+  not reach it: put the theme on `<html>`.
+- Items are 44px tall on touch screens. Every label is yours to translate: the trigger names
+  the menu, or pass `label` when nothing does.
+- There are no submenus.
+
+`<GlassMenu>` works without the hook too: pass `open`, `onClose` and an `anchor` ref to your
+trigger, whose own click should toggle the menu (a press on the anchor is left to it).
 
 ### Fields
 
