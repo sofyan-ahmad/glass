@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { GlassSheet } from '../GlassSheet';
-import { REOPEN_AFTER_MS, SETTLE_MS, SLIDE_AWAY_MS } from '../swipe';
+import { DRAG_SLOP_PX, REOPEN_AFTER_MS, SETTLE_MS, SLIDE_AWAY_MS } from '../swipe';
 
 // jsdom has no layout: give the sheet a height so the distance rule can apply.
 const SHEET_HEIGHT = 400;
@@ -50,15 +50,51 @@ function setup(
   return { ...utils, dialog, onClose };
 }
 
+/** One finger at y on `target`. */
+const finger = (target: Element, y: number, identifier = 0) => ({
+  clientX: 100,
+  clientY: y,
+  identifier,
+  target,
+});
+
 /** Drag with one finger from y0 to y1 on `target`, in `steps` moves `msPerStep` apart. */
 function swipe(target: Element, y0: number, y1: number, steps = 5, msPerStep = 40) {
-  const touch = (y: number) => ({ clientX: 100, clientY: y, identifier: 0, target });
-  fireEvent.touchStart(target, { touches: [touch(y0)] });
+  fireEvent.touchStart(target, { touches: [finger(target, y0)] });
   for (let i = 1; i <= steps; i++) {
     vi.advanceTimersByTime(msPerStep);
-    fireEvent.touchMove(target, { touches: [touch(y0 + ((y1 - y0) * i) / steps)] });
+    fireEvent.touchMove(target, { touches: [finger(target, y0 + ((y1 - y0) * i) / steps)] });
   }
   fireEvent.touchEnd(target, { touches: [] });
+}
+
+/** A touchmove of the first finger to y on `target`, cancelable unless said otherwise. */
+const touchMoveEvent = (target: Element, y: number, cancelable = true) =>
+  createEvent.touchMove(target, { touches: [finger(target, y)], cancelable });
+
+/** Moves the finger to y on `target`; returns whether the hook cancelled the move. */
+function touchMove(target: Element, y: number) {
+  const event = touchMoveEvent(target, y);
+  fireEvent(target, event);
+  return event.defaultPrevented;
+}
+
+/** jsdom has no layout: give the body its scroll size and position. */
+function layOutBody({
+  scrollHeight,
+  clientHeight,
+  scrollTop = 0,
+}: {
+  scrollHeight: number;
+  clientHeight: number;
+  scrollTop?: number;
+}) {
+  const body = screen.getByText('Body text').parentElement!;
+  Object.defineProperties(body, {
+    scrollHeight: { configurable: true, value: scrollHeight },
+    clientHeight: { configurable: true, value: clientHeight },
+    scrollTop: { configurable: true, writable: true, value: scrollTop },
+  });
 }
 
 /** Records every change to `data-closing` on `el`; call the result to stop and read them. */
@@ -384,5 +420,114 @@ describe('GlassSheet', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  // iOS Safari decides at the first touchmove whether the page behind the dialog pans.
+  describe('keeping the page behind still', () => {
+    const Y = 300; // where the finger goes down
+    const SMALL = DRAG_SLOP_PX / 2; // still within the slop
+    const FAR = DRAG_SLOP_PX * 3; // past the slop
+
+    it('cancels the first small downward move on the header', () => {
+      setup();
+      const header = screen.getByText('Java Jazz');
+      fireEvent.touchStart(header, { touches: [finger(header, Y)] });
+
+      const cancelled = touchMove(header, Y + SMALL);
+
+      expect(cancelled).toBe(true);
+    });
+
+    it('cancels upward moves on the header, also once they are past the slop', () => {
+      const { dialog } = setup();
+      const header = screen.getByText('Java Jazz');
+      fireEvent.touchStart(header, { touches: [finger(header, Y)] });
+
+      const cancelled = [Y - SMALL, Y - FAR, Y - 2 * FAR].map((y) => touchMove(header, y));
+
+      expect(cancelled).toEqual([true, true, true]);
+      expect(dialog).not.toHaveAttribute('data-dragging'); // not a drag, still held
+    });
+
+    it('cancels a small first pull down in the body at the top, even with more to read', () => {
+      setup();
+      layOutBody({ scrollHeight: 1000, clientHeight: 300 });
+      const text = screen.getByText('Body text');
+      fireEvent.touchStart(text, { touches: [finger(text, Y)] });
+
+      const cancelled = touchMove(text, Y + SMALL);
+
+      expect(cancelled).toBe(true);
+    });
+
+    it('lets the body scroll natively from the top when there is more to read', () => {
+      setup();
+      layOutBody({ scrollHeight: 1000, clientHeight: 300 });
+      const text = screen.getByText('Body text');
+      fireEvent.touchStart(text, { touches: [finger(text, Y)] });
+
+      const cancelled = [Y - SMALL, Y - FAR, Y - 2 * FAR].map((y) => touchMove(text, y));
+
+      expect(cancelled).toEqual([false, false, false]);
+    });
+
+    it('cancels every upward move, from the first, in a body with nothing to scroll', () => {
+      setup();
+      layOutBody({ scrollHeight: 300, clientHeight: 300 });
+      const text = screen.getByText('Body text');
+      fireEvent.touchStart(text, { touches: [finger(text, Y)] });
+
+      const cancelled = [Y - SMALL, Y - FAR, Y - 2 * FAR].map((y) => touchMove(text, y));
+
+      expect(cancelled).toEqual([true, true, true]);
+    });
+
+    it('leaves every move to the browser in a body scrolled down', () => {
+      setup();
+      layOutBody({ scrollHeight: 1000, clientHeight: 300, scrollTop: 50 });
+      const text = screen.getByText('Body text');
+      fireEvent.touchStart(text, { touches: [finger(text, Y)] });
+
+      const cancelled = [Y + SMALL, Y + FAR, Y - FAR].map((y) => touchMove(text, y));
+
+      expect(cancelled).toEqual([false, false, false]);
+    });
+
+    it('never cancels a touch that starts on a button', () => {
+      setup();
+      const button = screen.getByRole('button', { name: 'Tutup' });
+      fireEvent.touchStart(button, { touches: [finger(button, Y)] });
+
+      const cancelled = [Y + SMALL, Y + FAR, Y - FAR].map((y) => touchMove(button, y));
+
+      expect(cancelled).toEqual([false, false, false]);
+    });
+
+    it('never cancels a two-finger touch', () => {
+      setup();
+      const header = screen.getByText('Java Jazz');
+      fireEvent.touchStart(header, { touches: [finger(header, Y)] });
+      fireEvent.touchStart(header, { touches: [finger(header, Y), finger(header, Y + 100, 1)] });
+      const pinch = createEvent.touchMove(header, {
+        touches: [finger(header, Y + SMALL), finger(header, Y + 100 + FAR, 1)],
+      });
+
+      fireEvent(header, pinch);
+
+      expect(pinch.defaultPrevented).toBe(false);
+    });
+
+    it('does not try to cancel a non-cancelable move', () => {
+      setup();
+      const header = screen.getByText('Java Jazz');
+      fireEvent.touchStart(header, { touches: [finger(header, Y)] });
+      const moves = [Y + SMALL, Y + FAR].map((y) => touchMoveEvent(header, y, false));
+      const preventDefaults = moves.map((event) => vi.spyOn(event, 'preventDefault'));
+
+      for (const event of moves) expect(() => fireEvent(header, event)).not.toThrow();
+
+      for (const spy of preventDefaults) expect(spy).not.toHaveBeenCalled();
+      expect(moves.map((event) => event.defaultPrevented)).toEqual([false, false]);
+    });
   });
 });

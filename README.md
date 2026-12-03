@@ -6,8 +6,8 @@ Liquid Glass for the web: a translucent material (CSS), React components, and a 
 - **CSS first.** Plain CSS in cascade layers. Works with Tailwind v4 (its utilities always
   win) and without Tailwind.
 - **Accessible.** Fallbacks for no `backdrop-filter`, reduced transparency, more contrast
-  and reduced motion. The sheet keeps a close button as the tap alternative to the swipe
-  (WCAG 2.5.1, 2.5.7).
+  and reduced motion. A tap outside the sheet is the single-tap alternative to the swipe
+  (WCAG 2.5.1, 2.5.7); the close button stays for screen readers and keyboards.
 - **Safari first.** No effect depends on Chromium-only features; refraction is an opt-in
   extra that only Chromium draws.
 
@@ -131,6 +131,12 @@ focus returns to the opener. A tap outside closes it too.
   the body drags only when scrolled to the top, so scrolling the text never closes it.
 - After a swipe, `onClose` runs once the sheet has slid away. If `open` is still true a
   moment later (say you ask "discard changes?" first), the sheet slides back.
+- On phones there is no visible ✕, like a native sheet: the grabber, a pull down or a tap
+  outside closes it. The close button is still there for screen readers and shows when the
+  keyboard focuses it.
+- While a finger is on the sheet, the page behind stays still: the hook cancels the touch
+  moves that have nothing to scroll (iOS Safari would pan the page otherwise). Mark a
+  sideways scroller in the header or footer with `data-glass-no-drag`.
 - **640px and up:** a centred card. No swipe.
 - Opening focuses the dialog itself, so a screen reader starts at the title and no focus
   ring shows on the close button.

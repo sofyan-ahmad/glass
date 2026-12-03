@@ -642,6 +642,19 @@
       padding-top: 0.5rem;
     }
 
+    /* Like a native sheet: no ✕ on phones. A pull down or a tap outside closes it. The
+       button stays for screen readers, and shows when the keyboard focuses it. */
+    .glass-dialog-close:not(:focus-visible) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
     /* Clear the home indicator under the last line. */
     .glass-dialog-body:last-child,
     .glass-dialog-footer {

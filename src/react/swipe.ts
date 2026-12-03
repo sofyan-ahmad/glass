@@ -83,9 +83,14 @@ interface Drag {
 /**
  * Pull-down-to-close for a sheet. Touch uses touch events, because a pointer-events drag
  * over scrollable content is cancelled by the browser as soon as it starts to pan; with
- * a non-passive touchmove we can stop that pan once the drag is ours. Mouse and pen use
- * pointer events. The sheet follows the finger via an inline transform and either slides
- * away (then `onClose`) or settles back.
+ * a non-passive touchmove we can stop that pan. Mouse and pen use pointer events. The sheet
+ * follows the finger via an inline transform and either slides away (then `onClose`) or
+ * settles back.
+ *
+ * iOS Safari decides at the first touchmove of a gesture whether the page pans, and later
+ * moves can no longer stop it. So wherever nothing in the sheet would scroll for that touch
+ * (the header, grabber and backdrop, a downward pull at the top of the body, a body with
+ * nothing to scroll), touchmoves are cancelled from the first one; taps still click.
  *
  * After a slide-away the inline transform is kept until the effect is torn down (the owner
  * closed the sheet and `enabled` turned false). Clearing it earlier would show the sheet at
@@ -107,6 +112,9 @@ export function useSwipeToClose(
     if (!enabled || !sheet) return;
 
     let drag: Drag | null = null;
+    // Cancel every touchmove until this touch ends: nothing under it scrolls, so a pan would
+    // move the page behind the dialog. Cleared on touchstart, touchend and touchcancel.
+    let holdPage = false;
     let suppressClick = false;
     // False once the effect is torn down, so nothing is scheduled on a sheet we let go of.
     let alive = true;
@@ -254,19 +262,49 @@ export function useSwipeToClose(
       if (wasActive) resetStyles();
     };
 
+    /** Whether the body has nothing to scroll, so a pan in it would chain to the page. */
+    const bodyCannotScroll = () => {
+      const scroller = scrollRef?.current;
+      return !scroller || scroller.scrollHeight <= scroller.clientHeight;
+    };
+
     // Touch
     const onTouchStart = (e: TouchEvent) => {
+      holdPage = false;
       const t = e.touches[0];
       if (e.touches.length !== 1 || !t) return cancel();
       begin('touch', t.clientX, t.clientY, e.target);
+      // Outside the body (header, grabber, footer, the backdrop) nothing scrolls natively;
+      // nor does a body whose content fits. Hold from the start: the first move decides.
+      const scroller = scrollRef?.current;
+      const inBody = !!scroller && e.target instanceof Node && scroller.contains(e.target);
+      holdPage = drag?.pointerId === 'touch' && (!inBody || bodyCannotScroll());
     };
     const onTouchMove = (e: TouchEvent) => {
       const t = e.touches[0];
-      if (!t || drag?.pointerId !== 'touch') return;
-      if (move(t.clientX, t.clientY) && e.cancelable) e.preventDefault();
+      let stopPan = holdPage;
+      if (t && drag?.pointerId === 'touch') {
+        const pulledDown = t.clientY > drag.startY;
+        if (move(t.clientX, t.clientY)) {
+          stopPan = true; // our drag
+        } else if (drag) {
+          // Within the slop. At the top of the body a pull down has nothing to scroll.
+          stopPan ||= pulledDown;
+        } else if (bodyCannotScroll()) {
+          // Dropped as not ours, and the body has nothing to scroll: keep the page still.
+          holdPage = true;
+          stopPan = true;
+        }
+      }
+      if (stopPan && e.cancelable) e.preventDefault();
     };
     const onTouchEnd = () => {
+      holdPage = false;
       if (drag?.pointerId === 'touch') end();
+    };
+    const onTouchCancel = () => {
+      holdPage = false;
+      cancel();
     };
 
     // Mouse and pen (touch is handled above)
@@ -299,7 +337,7 @@ export function useSwipeToClose(
     sheet.addEventListener('touchstart', onTouchStart, { passive: true });
     sheet.addEventListener('touchmove', onTouchMove, { passive: false });
     sheet.addEventListener('touchend', onTouchEnd);
-    sheet.addEventListener('touchcancel', cancel);
+    sheet.addEventListener('touchcancel', onTouchCancel);
     sheet.addEventListener('pointerdown', onPointerDown);
     sheet.addEventListener('click', onClickCapture, true);
     window.addEventListener('pointermove', onPointerMove);
@@ -323,7 +361,7 @@ export function useSwipeToClose(
       sheet.removeEventListener('touchstart', onTouchStart);
       sheet.removeEventListener('touchmove', onTouchMove);
       sheet.removeEventListener('touchend', onTouchEnd);
-      sheet.removeEventListener('touchcancel', cancel);
+      sheet.removeEventListener('touchcancel', onTouchCancel);
       sheet.removeEventListener('pointerdown', onPointerDown);
       sheet.removeEventListener('click', onClickCapture, true);
       window.removeEventListener('pointermove', onPointerMove);
