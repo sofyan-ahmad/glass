@@ -4,7 +4,8 @@ Liquid Glass for the web: a translucent material (CSS), React components, and a 
 `<dialog>` sheet that closes with a swipe down on phones.
 
 - **CSS first.** Plain CSS in cascade layers. Works with Tailwind v4 (its utilities always
-  win) and without Tailwind.
+  win) and without Tailwind. An unlayered build is there too, for apps whose own CSS is
+  unlayered or that support browsers without cascade layers.
 - **Accessible.** Fallbacks for no `backdrop-filter`, reduced transparency, more contrast
   and reduced motion. The sheet keeps a close button as the tap alternative to the swipe
   (WCAG 2.5.1, 2.5.7).
@@ -38,6 +39,21 @@ Optional dark theme, after either of the above (see [Dark mode](#dark-mode)):
 ```css
 @import '@sofyan/glass/dark.css';
 ```
+
+Unlayered, when your app's own CSS is unlayered, or when it must support browsers without
+cascade layers (before Safari 15.4, Chrome 99, Firefox 97), which drop layered CSS
+entirely. The dark theme is optional here too:
+
+```css
+@import '@sofyan/glass/glass.unlayered.css';
+@import '@sofyan/glass/dark.unlayered.css';
+```
+
+They hold the same rules in the same order, without the layers, so normal specificity and
+source order decide: Tailwind utilities no longer win automatically. Load them before your
+own CSS. There is no unlayered `tailwind.css`, since it only makes sense with layered
+Tailwind; see [Using it in each kind of app](#using-it-in-each-kind-of-app) for the `lg-*`
+colours.
 
 ### Classes
 
@@ -76,12 +92,13 @@ See the top of [`src/glass.css`](src/glass.css) for the full list.
 
 #### Dark mode
 
-Import `dark.css` after `glass.css` or `tailwind.css`, then add `class="dark"` or
-`data-theme="dark"` to any element: `<html>` for the whole page, or a wrapper for one part
-of it. It sets `color-scheme: dark`, retunes the neutrals, the light glass and the shadows,
-and gives menus and sheets denser dark fills. Surfaces with a tone of their own
-(`glass-dark`, `glass-clear`, `glass-tinted`, ...) keep it. The reduced transparency, more
-contrast and no `backdrop-filter` fallbacks still apply.
+Import `dark.css` after `glass.css` or `tailwind.css` (or `dark.unlayered.css` after
+`glass.unlayered.css`), then add `class="dark"` or `data-theme="dark"` to any element:
+`<html>` for the whole page, or a wrapper for one part of it. It sets `color-scheme: dark`,
+retunes the neutrals, the light glass and the shadows, and gives menus and sheets denser
+dark fills. Surfaces with a tone of their own (`glass-dark`, `glass-clear`, `glass-tinted`,
+...) keep it. The reduced transparency, more contrast and no `backdrop-filter` fallbacks
+still apply.
 
 ```html
 <html class="dark">
@@ -164,6 +181,42 @@ dialog.my-sheet[data-closing]::backdrop {
 
 Mount `<GlassFilter />` once near the root, then add `refract` (or `glass-refract`). Safari
 and Firefox keep the plain blur.
+
+## Using it in each kind of app
+
+Pick one stylesheet, then the markup that fits your framework:
+
+| App                                                          | Use                                                       |
+| ------------------------------------------------------------ | --------------------------------------------------------- |
+| Tailwind v4 (layered, as `@import 'tailwindcss'` loads it)   | `tailwind.css` (+ `dark.css`)                             |
+| No Tailwind                                                  | `glass.css` (+ `dark.css`)                                |
+| Own CSS unlayered, or must support browsers without `@layer` | `glass.unlayered.css` (+ `dark.unlayered.css`)            |
+| React 18 or 19                                               | `@sofyan/glass/react` components, on top of that CSS file |
+| Vue, Blade/Livewire or plain HTML                            | The classes directly, on top of that CSS file             |
+
+With the unlayered build, the `lg-*` Tailwind colours (`bg-lg-paper`, ...) come from
+`tailwind.css`, which you don't import. Copy its block into your own `@theme`:
+
+```css
+@theme inline {
+  --color-lg-canvas: rgb(var(--lg-c-canvas));
+  --color-lg-paper: rgb(var(--lg-c-paper));
+  --color-lg-raised: rgb(var(--lg-c-raised));
+  --color-lg-ink: rgb(var(--lg-c-ink));
+  --color-lg-ink-2: rgb(var(--lg-c-ink-2));
+  --color-lg-ink-3: rgb(var(--lg-c-ink-3));
+  --color-lg-line: rgb(var(--lg-c-line));
+  --color-lg-accent: var(--lg-accent, var(--color-primary, #0a84ff));
+}
+```
+
+Without React, use the [classes](#classes) in your templates:
+
+```html
+<button type="button" class="glass-btn">Share</button>
+<button type="button" class="glass-btn glass-tinted glass-btn-lg">Buy tickets</button>
+<nav class="glass glass-dark glass-pill">…</nav>
+```
 
 ## Develop
 
