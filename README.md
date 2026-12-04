@@ -62,7 +62,7 @@ colours.
 | Class                                                                                                  | What                                       |
 | ------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
 | `glass`                                                                                                | The base material                          |
-| `glass-btn` (+ `glass-btn-sm`, `glass-btn-lg`, `glass-block`)                                          | Button, 44px touch target                  |
+| `glass-btn` (+ `glass-btn-sm`, `glass-btn-lg`, `glass-btn-compact`, `glass-block`, `glass-outline`)    | Button, 44px touch target (32px compact)   |
 | `glass-menu`, `glass-menu-item`, `glass-menu-separator`                                                | Popover menus                              |
 | `glass-menu-floating`, `glass-menu-label`, `glass-menu-item-danger`                                    | The dropdown menu (use `<GlassMenu>`)      |
 | `glass-sheet`, `glass-scrim`                                                                           | A panel and backdrop you position yourself |
@@ -100,6 +100,8 @@ The solid danger and success tones (`glass-danger`, `glass-success`, the `danger
 `--lg-danger-fill` and `--lg-success-fill`, and with `--lg-danger-fill-strong` and
 `--lg-success-fill-strong` on hover. Each keeps white text at 4.5:1 or more (WCAG 1.4.3);
 keep that if you change them.
+
+`--lg-btn-weight` sets the font weight of buttons (default 600), say 500 for a dashboard.
 
 See the top of [`src/glass.css`](src/glass.css) for the full list.
 
@@ -149,6 +151,49 @@ import { Glass, GlassButton, GlassSheet } from '@sofyan/glass/react';
 >
   {description}
 </GlassSheet>
+```
+
+### `GlassButton`
+
+A `<button>` that takes every prop of its element, plus:
+
+- `variant`: `glass` (the default), `dark`, `clear`, `primary`, `secondary`, `danger`,
+  `success` or `outline`. `outline` (`glass-outline`) is opaque: the paper fill, ink text and
+  a hairline edge, with no blur, sheen or shadow. It follows the dark theme.
+- `size`: `sm`, `md` (the default) or `lg`.
+- `density`: `comfortable` (the default) or `compact`; see [Dense UIs](#dense-uis).
+- `block`: stretch to the container width.
+- `type` defaults to `"button"`, so it never submits a form by accident.
+
+On a button, the solid variants (`primary`, `secondary`, `danger`, `success`) draw no
+backdrop blur either: their fills are opaque, so it would only cost paint time.
+
+#### Dense UIs
+
+`density="compact"` (`glass-btn-compact`) is for dense desktop UIs such as tables: 32px tall,
+28px with `size="sm"` and 40px with `size="lg"`, with less padding and smaller text. WCAG 2.2
+asks for targets of at least 24×24 CSS px (SC 2.5.8 Target Size (Minimum), AA), which compact
+meets; the default 44px meets SC 2.5.5 Target Size (Enhanced), AAA. For a lighter weight, set
+`--lg-btn-weight` (see [Theming](#theming)).
+
+```tsx
+<GlassButton variant="outline" size="sm" density="compact">
+  Edit
+</GlassButton>
+```
+
+#### `glassButtonClasses`
+
+The same class list for an element that cannot be a `<GlassButton>`, such as a router link
+or the `<label>` of a file input. `<GlassButton>` uses it too, so the two always match.
+
+```tsx
+import { Link } from 'react-router';
+import { glassButtonClasses } from '@sofyan/glass/react';
+
+<Link to="/invoices/new" className={glassButtonClasses({ variant: 'primary', density: 'compact' })}>
+  New invoice
+</Link>;
 ```
 
 ### `GlassSheet`

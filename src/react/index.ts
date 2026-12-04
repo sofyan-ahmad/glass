@@ -1,7 +1,13 @@
 export { Glass, glassClasses } from './Glass';
 export type { GlassOptions, GlassProps, GlassTone, GlassThickness, GlassShape } from './Glass';
-export { GlassButton } from './GlassButton';
-export type { GlassButtonProps, GlassButtonVariant, GlassButtonSize } from './GlassButton';
+export { GlassButton, glassButtonClasses } from './GlassButton';
+export type {
+  GlassButtonProps,
+  GlassButtonOptions,
+  GlassButtonVariant,
+  GlassButtonSize,
+  GlassButtonDensity,
+} from './GlassButton';
 export { GlassConfirm, useGlassConfirm } from './GlassConfirm';
 export type {
   GlassConfirmProps,
