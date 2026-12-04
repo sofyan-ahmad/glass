@@ -9,6 +9,8 @@ import {
 import { cx } from './cx';
 
 export type GlassTabsOrientation = 'horizontal' | 'vertical';
+export type GlassTabsActivation = 'automatic' | 'manual';
+export type GlassTabsVariant = 'pill' | 'line';
 
 export interface GlassTabsProps {
   /** The selected tab's `value`. */
@@ -18,10 +20,23 @@ export interface GlassTabsProps {
   label: string;
   /** Default `horizontal`: Left and Right move between tabs. `vertical`: Up and Down. */
   orientation?: GlassTabsOrientation;
+  /**
+   * Default `automatic`: the arrow keys select the tab they land on, as the APG recommends when
+   * a panel shows without noticeable delay. `manual`: they only move focus, and Enter or Space
+   * selects; use it when showing a panel takes time (it loads, say).
+   */
+  activation?: GlassTabsActivation;
   children?: ReactNode;
 }
 
 export interface GlassTabListProps {
+  /**
+   * Default `pill`: a glass track with the selected tab raised. `line`: no track, only a
+   * hairline under the tabs, and the selected tab is underlined.
+   */
+  variant?: GlassTabsVariant;
+  /** As wide as its container, shared equally between the tabs. */
+  fill?: boolean;
   children?: ReactNode;
   className?: string;
 }
@@ -46,6 +61,7 @@ interface TabsContextValue {
   onChange: (value: string) => void;
   label: string;
   orientation: GlassTabsOrientation;
+  activation: GlassTabsActivation;
   idPrefix: string;
 }
 
@@ -100,9 +116,9 @@ function moveTo(
 }
 
 /**
- * Tabs (APG tabs pattern, automatic activation): the arrow keys move focus along the tabs
- * and select the tab they land on, wrapping at the ends and skipping disabled tabs. Home and
- * End go to the first and last. Only the selected tab is in the Tab order.
+ * Tabs (APG tabs pattern): the arrow keys move focus along the tabs, wrapping at the ends and
+ * skipping disabled tabs, and with automatic activation (the default) select the tab they land
+ * on. Home and End go to the first and last. Only the selected tab is in the Tab order.
  *
  * Holds the state for <GlassTabList>, <GlassTab> and <GlassTabPanel>, and renders only its
  * children, so the layout around them is yours.
@@ -112,22 +128,29 @@ export function GlassTabs({
   onChange,
   label,
   orientation = 'horizontal',
+  activation = 'automatic',
   children,
 }: GlassTabsProps) {
   const idPrefix = useId();
   const context = useMemo(
-    () => ({ value, onChange, label, orientation, idPrefix }),
-    [value, onChange, label, orientation, idPrefix],
+    () => ({ value, onChange, label, orientation, activation, idPrefix }),
+    [value, onChange, label, orientation, activation, idPrefix],
   );
   return <TabsContext.Provider value={context}>{children}</TabsContext.Provider>;
 }
 
 /**
- * The row (or column) of tabs: a glass track that scrolls sideways when the tabs do not fit.
- * Marked `data-glass-no-drag`, so in a sheet a sideways swipe along it never pulls the sheet.
+ * The row (or column) of tabs: a glass track (or, with `variant="line"`, a hairline) that
+ * scrolls sideways when the tabs do not fit. Marked `data-glass-no-drag`, so in a sheet a
+ * sideways swipe along it never pulls the sheet.
  */
-export function GlassTabList({ children, className }: GlassTabListProps) {
-  const { value, onChange, label, orientation } = useTabs('GlassTabList');
+export function GlassTabList({
+  variant = 'pill',
+  fill = false,
+  children,
+  className,
+}: GlassTabListProps) {
+  const { value, onChange, label, orientation, activation } = useTabs('GlassTabList');
   const vertical = orientation === 'vertical';
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -144,6 +167,8 @@ export function GlassTabList({ children, className }: GlassTabListProps) {
     if (!tab) return;
     e.preventDefault();
     tab.focus();
+    // Manual activation: Enter and Space select, through the tab's own click.
+    if (activation === 'manual') return;
     const next = tabValues.get(tab);
     if (next !== undefined && next !== value) onChange(next);
   };
@@ -155,7 +180,12 @@ export function GlassTabList({ children, className }: GlassTabListProps) {
       aria-orientation={vertical ? 'vertical' : undefined}
       data-glass-no-drag=""
       onKeyDown={onKeyDown}
-      className={cx('glass-tabs', className)}
+      className={cx(
+        'glass-tabs',
+        variant === 'line' && 'glass-tabs-line',
+        fill && 'glass-tabs-fill',
+        className,
+      )}
     >
       {children}
     </div>

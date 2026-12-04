@@ -6,6 +6,7 @@ import {
   GlassTabList,
   GlassTabPanel,
   GlassTabs,
+  type GlassTabsActivation,
   type GlassTabsOrientation,
 } from '../GlassTabs';
 
@@ -15,11 +16,13 @@ const LABELS = { chats: 'Chats', 'group calls': 'Group calls', files: 'Files' };
 function setup({
   initial = 'chats',
   orientation,
+  activation,
   disabled = [],
   listClassName,
 }: {
   initial?: string;
   orientation?: GlassTabsOrientation;
+  activation?: GlassTabsActivation;
   disabled?: string[];
   listClassName?: string;
 } = {}) {
@@ -37,6 +40,7 @@ function setup({
           }}
           label="Sections"
           orientation={orientation}
+          activation={activation}
         >
           <GlassTabList className={listClassName}>
             {VALUES.map((v) => (
@@ -234,6 +238,119 @@ describe('GlassTabs', () => {
 
       expect(tab('Chats')).toHaveFocus();
     });
+  });
+
+  it('selects the tab an arrow key lands on when activation is automatic', async () => {
+    const { user, tab, onChange } = setup({ activation: 'automatic' });
+    tab('Chats').focus();
+
+    await user.keyboard('{ArrowRight}');
+
+    expect(tab('Group calls')).toHaveFocus();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('group calls');
+    expect(tab('Group calls')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  describe('manual activation', () => {
+    it('moves focus with the arrow keys without selecting, wrapping at the ends', async () => {
+      const { user, tab, onChange } = setup({ activation: 'manual' });
+      tab('Chats').focus();
+
+      await user.keyboard('{ArrowRight}');
+      expect(tab('Group calls')).toHaveFocus();
+      await user.keyboard('{ArrowLeft}{ArrowLeft}');
+
+      expect(tab('Files')).toHaveFocus();
+      expect(onChange).not.toHaveBeenCalled();
+      expect(tab('Chats')).toHaveAttribute('aria-selected', 'true');
+      expect(tab('Files')).toHaveAttribute('aria-selected', 'false');
+    });
+
+    it('moves focus with Home and End without selecting', async () => {
+      const { user, tab, onChange } = setup({ activation: 'manual', initial: 'group calls' });
+      tab('Group calls').focus();
+
+      await user.keyboard('{End}');
+      expect(tab('Files')).toHaveFocus();
+      await user.keyboard('{Home}');
+
+      expect(tab('Chats')).toHaveFocus();
+      expect(onChange).not.toHaveBeenCalled();
+      expect(tab('Group calls')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('keeps the selected tab, not the focused one, in the Tab order', async () => {
+      const { user, tab } = setup({ activation: 'manual' });
+      tab('Chats').focus();
+
+      await user.keyboard('{ArrowRight}');
+
+      expect(tab('Chats')).toHaveAttribute('tabindex', '0');
+      expect(tab('Group calls')).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('selects the focused tab with Enter or Space', async () => {
+      const { user, tab, onChange } = setup({ activation: 'manual' });
+      tab('Chats').focus();
+
+      await user.keyboard('{ArrowRight}{Enter}');
+      expect(onChange).toHaveBeenLastCalledWith('group calls');
+      expect(tab('Group calls')).toHaveAttribute('aria-selected', 'true');
+      await user.keyboard('{ArrowRight} ');
+
+      expect(onChange).toHaveBeenLastCalledWith('files');
+      expect(onChange).toHaveBeenCalledTimes(2);
+      expect(tab('Files')).toHaveAttribute('aria-selected', 'true');
+      expect(tab('Files')).toHaveFocus();
+    });
+
+    it('selects a tab on click', async () => {
+      const { user, tab, onChange } = setup({ activation: 'manual' });
+
+      await user.click(tab('Files'));
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('files');
+      expect(tab('Files')).toHaveAttribute('aria-selected', 'true');
+    });
+  });
+
+  it('gives the default tab list neither the line nor the fill class', () => {
+    setup();
+
+    const list = screen.getByRole('tablist');
+
+    expect(list).toHaveClass('glass-tabs');
+    expect(list).not.toHaveClass('glass-tabs-line');
+    expect(list).not.toHaveClass('glass-tabs-fill');
+  });
+
+  it('adds glass-tabs-line for variant="line" and glass-tabs-fill for fill', () => {
+    render(
+      <GlassTabs value="a" onChange={() => {}} label="L">
+        <GlassTabList variant="line" fill className="list">
+          <GlassTab value="a">A</GlassTab>
+        </GlassTabList>
+      </GlassTabs>,
+    );
+
+    expect(screen.getByRole('tablist')).toHaveClass(
+      'glass-tabs',
+      'glass-tabs-line',
+      'glass-tabs-fill',
+      'list',
+    );
+  });
+
+  it('keeps the pill look for variant="pill"', () => {
+    render(
+      <GlassTabs value="a" onChange={() => {}} label="L">
+        <GlassTabList variant="pill">
+          <GlassTab value="a">A</GlassTab>
+        </GlassTabList>
+      </GlassTabs>,
+    );
+
+    expect(screen.getByRole('tablist')).toHaveAttribute('class', 'glass-tabs');
   });
 
   it('adds className to the tab list, tab and panel', () => {

@@ -19,6 +19,7 @@
  *   - no backdrop-filter support      → denser fill
  *   - prefers-reduced-transparency    → near-opaque fill, no blur
  *   - prefers-contrast: more          → solid edges, no sheen
+ *   - forced-colors: active           → line tabs mark the selected tab with a border
  *   - prefers-reduced-motion          → no lift, press, slide or spin animations
  */
 
@@ -814,6 +815,75 @@
     display: none;
   }
 
+  /* Line tabs (variant="line"): no glass track, only a hairline under the tabs, and the
+     selected tab is underlined and bolder. Both lines are inset shadows: the scrolling track
+     would clip a border pulled over its edge, and the tab's line paints over the track's. */
+  .glass-tabs-line {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: inset 0 -1px 0 rgb(var(--lg-c-line) / 0.12);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .glass-tabs-line .glass-tab {
+    border-radius: 0;
+    color: rgb(var(--lg-c-ink-2));
+  }
+
+  /* :where() keeps this as specific as the pill's selected rule, so hover still shows. */
+  .glass-tabs-line .glass-tab:where([aria-selected='true']) {
+    color: rgb(var(--lg-c-ink));
+    background-color: transparent;
+    box-shadow: inset 0 -2px 0 var(--lg-accent, var(--color-primary, #0a84ff));
+  }
+
+  /* Vertical: the lines run along the inline-start edge. Shadows have no logical form, so
+     right to left flips them. */
+  .glass-tabs-line[aria-orientation='vertical'] {
+    border-radius: 0;
+    box-shadow: inset 1px 0 0 rgb(var(--lg-c-line) / 0.12);
+  }
+
+  .glass-tabs-line[aria-orientation='vertical']:dir(rtl) {
+    box-shadow: inset -1px 0 0 rgb(var(--lg-c-line) / 0.12);
+  }
+
+  .glass-tabs-line[aria-orientation='vertical'] .glass-tab {
+    border-radius: 0;
+  }
+
+  .glass-tabs-line[aria-orientation='vertical'] .glass-tab:where([aria-selected='true']) {
+    box-shadow: inset 2px 0 0 var(--lg-accent, var(--color-primary, #0a84ff));
+  }
+
+  .glass-tabs-line[aria-orientation='vertical'] .glass-tab:where([aria-selected='true']):dir(rtl) {
+    box-shadow: inset -2px 0 0 var(--lg-accent, var(--color-primary, #0a84ff));
+  }
+
+  /* Fill tabs (fill): as wide as the container, shared equally between the tabs. Each tab is a
+     block here, not a flex box: text-overflow needs a block container, and a plain-text label
+     has no element of its own, so this is what lets a long label end in an ellipsis. */
+  /* border-box: the pill track's padding stays inside the 100%. */
+  .glass-tabs-fill {
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  .glass-tabs-fill .glass-tab {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+  }
+
+  .glass-tabs-fill[aria-orientation='vertical'] .glass-tab {
+    text-align: start;
+  }
+
   /* ── Tones ──────────────────────────────────────────────────────────── */
   .glass-dark {
     --lg-fill: var(--lg-dark-fill);
@@ -1236,6 +1306,20 @@
   @keyframes lg-spin {
     to {
       transform: rotate(360deg);
+    }
+  }
+
+  /* ── Forced colours ─────────────────────────────────────────────────── */
+  /* Forced colours drop every box-shadow, so the line tabs' selected underline becomes a
+     border. Only on the selected tab: a transparent border would be forced visible. */
+  @media (forced-colors: active) {
+    .glass-tabs-line .glass-tab:where([aria-selected='true']) {
+      border-block-end: 2px solid Highlight;
+    }
+
+    .glass-tabs-line[aria-orientation='vertical'] .glass-tab:where([aria-selected='true']) {
+      border-block-end: 0;
+      border-inline-start: 2px solid Highlight;
     }
   }
 

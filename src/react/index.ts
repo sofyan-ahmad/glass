@@ -46,6 +46,8 @@ export type {
   GlassTabProps,
   GlassTabPanelProps,
   GlassTabsOrientation,
+  GlassTabsActivation,
+  GlassTabsVariant,
 } from './GlassTabs';
 export { GlassToasts, toast, dismissToast } from './GlassToast';
 export type {

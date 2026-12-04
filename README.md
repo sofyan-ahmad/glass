@@ -69,7 +69,7 @@ colours.
 | `glass-dialog`                                                                                         | The `<dialog>` sheet (use `<GlassSheet>`)  |
 | `glass-confirm`                                                                                        | The confirm dialog (use `<GlassConfirm>`)  |
 | `glass-toasts`, `glass-toast` (+ `-success`, `-danger`, `-spinner`, `-dismiss`)                        | Toasts (use `<GlassToasts>`)               |
-| `glass-tabs`, `glass-tab`, `glass-tab-panel`                                                           | Tabs (use `<GlassTabs>`)                   |
+| `glass-tabs` (+ `-line`, `-fill`), `glass-tab`, `glass-tab-panel`                                      | Tabs (use `<GlassTabs>`)                   |
 | `glass-input`, `glass-chip`                                                                            | Text field, badge                          |
 | `glass-field` (+ `-label`, `-hint`, `-error`), `glass-select`                                          | Labelled fields (use `<GlassInput>`, ...)  |
 | `glass-dark`, `glass-clear`, `glass-tinted`, `glass-tinted-secondary`, `glass-danger`, `glass-success` | Tones                                      |
@@ -384,6 +384,24 @@ Tab order. Hidden panels stay mounted, so they keep their state. The list is a g
 that scrolls sideways when the tabs don't fit, and is marked `data-glass-no-drag`, so inside
 a sheet a swipe along it never pulls the sheet. `<GlassTabs>` renders only its children, so
 the layout around the list and panels is yours.
+
+- `activation="manual"` on `<GlassTabs>`: the arrow keys, Home and End only move focus, and
+  Enter or Space selects. Use it when a panel takes time to show (it loads, say); otherwise
+  keep the default `automatic`, as the APG recommends.
+- `variant="line"` on `<GlassTabList>`: no glass track, only a hairline under the tabs, and
+  the selected tab is underlined (along the inline-start edge when vertical). The default is
+  `pill`.
+- `fill` on `<GlassTabList>`: the list is as wide as its container and the tabs share it
+  equally; a label too long for its share ends in an ellipsis. Each tab is then a block, not
+  a flex box, so space an icon from its label yourself.
+
+```tsx
+<GlassTabs value={tab} onChange={setTab} label="Sections" activation="manual">
+  <GlassTabList variant="line" fill>
+    …
+  </GlassTabList>
+</GlassTabs>
+```
 
 ### Menu
 

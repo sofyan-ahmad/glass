@@ -1,6 +1,6 @@
 {
   "name": "@sofyan/glass",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Liquid Glass material for the web: CSS (Tailwind v4 friendly) and React components, including a swipe-to-close sheet.",
   "license": "MIT",
   "private": false,
