@@ -1050,7 +1050,7 @@
     transition: background-color var(--lg-duration-fast) var(--lg-ease-out);
   }
 
-  /* Set by the swipe hook from release until the sheet has closed. iOS Safari can leave a
+  /* Set by the swipe gesture from release until the sheet has closed. iOS Safari can leave a
      closed dialog's backdrop painted, so it must already be clear when the close happens. */
   dialog.glass-dialog[data-closing]::backdrop {
     background-color: transparent;
@@ -1132,7 +1132,7 @@
 
   /* Sheet mode: phones, plus touch-first screens up to 1024px wide (tablets). A mouse-driven
      window of that width keeps the centred card. This query must stay the same string as
-     GLASS_SHEET_MEDIA in src/react/swipe.ts (the swipe hook's default); a test checks. */
+     GLASS_SHEET_MEDIA in src/core/swipe.ts (the swipe gesture's default); a test checks. */
   @media (max-width: 639.98px), (pointer: coarse) and (max-width: 1023.98px) {
     dialog.glass-dialog[open] {
       /* Docked to the bottom, at most --lg-sheet-max-width wide and centred, like Material 3's
@@ -1189,8 +1189,8 @@
     }
   }
 
-  /* While a finger drags the sheet, it follows exactly (no easing). The hook switches the
-     open animation off inline, and keeps it off until the sheet closes. */
+  /* While a finger drags the sheet, it follows exactly (no easing). The swipe gesture switches
+     the open animation off inline, and keeps it off until the sheet closes. */
   dialog.glass-dialog[data-dragging] {
     transition: none;
     user-select: none;

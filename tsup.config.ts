@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: { 'react/index': 'src/react/index.ts' },
+  entry: { 'core/index': 'src/core/index.ts', 'react/index': 'src/react/index.ts' },
   format: ['esm'],
   dts: true,
   clean: true,

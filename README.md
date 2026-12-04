@@ -180,7 +180,8 @@ focus returns to the opener. A tap outside closes it too.
 
 ### Sheet mode
 
-Sheet mode is one media query, exported as `GLASS_SHEET_MEDIA` from `@sofyan/glass/react`:
+Sheet mode is one media query, exported as `GLASS_SHEET_MEDIA` from `@sofyan/glass/react`
+(and from `@sofyan/glass/core`):
 
 ```text
 (max-width: 639.98px), (pointer: coarse) and (max-width: 1023.98px)
@@ -263,6 +264,106 @@ dialog.my-sheet[data-closing]::backdrop {
 
 When the backdrop is a parent element instead, select it with `:has()`:
 `.my-backdrop:has(> [data-closing]) { background-color: transparent; }`.
+
+### Without React
+
+The same gesture for Vue, Svelte or plain DOM: `attachSwipeToClose` from
+`@sofyan/glass/core`, which imports no framework (`useSwipeToClose` is a thin wrapper over
+it). It attaches the gesture to an element and returns a function that detaches it.
+
+```ts
+const detach = attachSwipeToClose(sheet, { onClose, scroller, media });
+```
+
+Attach when the sheet opens; detach once it has closed, however it closed. After `onClose`
+the sheet stays off-screen until you detach it; if you have not a moment later
+(`REOPEN_AFTER_MS`), it slides back, so you can keep it open to ask "discard changes?".
+Detaching clears the inline styles a moment later (`SLIDE_AWAY_MS`), never in the frame the
+dialog closes. The options are the hook's: `scroller` is a function, called at each press,
+in place of `scrollRef`, and `media` defaults to `GLASS_SHEET_MEDIA`. `shouldClose`,
+`GLASS_SHEET_MEDIA`, `SETTLE_MS`, `SLIDE_AWAY_MS` and `REOPEN_AFTER_MS` come from there too.
+
+On a plain `<dialog>`:
+
+```html
+<dialog id="filters" class="glass-dialog" aria-labelledby="filters-title">
+  <div class="glass-dialog-grabber" aria-hidden="true"></div>
+  <header class="glass-dialog-header">
+    <h2 id="filters-title" class="glass-dialog-title">Filters</h2>
+  </header>
+  <div class="glass-dialog-body">…</div>
+</dialog>
+```
+
+```ts
+import { attachSwipeToClose } from '@sofyan/glass/core';
+
+const sheet = document.querySelector<HTMLDialogElement>('#filters')!;
+let detach: (() => void) | undefined;
+
+function openFilters() {
+  sheet.showModal();
+  detach = attachSwipeToClose(sheet, { onClose: () => sheet.close() });
+}
+
+// Every way it closes: the swipe, Esc, a close button.
+sheet.addEventListener('close', () => {
+  detach?.();
+  detach = undefined;
+});
+```
+
+In Vue 3, with `<dialog ref="sheet" class="glass-dialog" @close="open = false">`, `open` a
+`ref(false)` and `let detach: (() => void) | undefined`, watch `open`:
+
+```ts
+watch(open, (isOpen) => {
+  if (isOpen) sheet.value!.showModal();
+  else sheet.value!.close();
+  detach?.();
+  detach = isOpen
+    ? attachSwipeToClose(sheet.value!, { onClose: () => (open.value = false) })
+    : undefined;
+});
+onBeforeUnmount(() => detach?.());
+```
+
+While it works, the function sets two attributes on the sheet:
+
+- `data-dragging`: a finger or the mouse is dragging the sheet. It follows via an inline
+  `transform`.
+- `data-closing`: from the release of a pull that closes the sheet until it is detached and
+  tidied up, or slides back. Fade the backdrop out with it.
+
+`.glass-dialog` styles both already. A sheet with styles of its own needs:
+
+```css
+/* The dim is gone before the dialog closes: iOS Safari can leave a closed dialog's backdrop
+   painted. */
+dialog.my-sheet::backdrop {
+  transition: background-color 180ms ease-out;
+}
+dialog.my-sheet[data-closing]::backdrop {
+  background-color: transparent;
+}
+/* Follow the finger exactly, and select no text on the way. */
+dialog.my-sheet[data-dragging] {
+  transition: none;
+  user-select: none;
+}
+```
+
+- The function writes `transform`, `transition` and `animation` inline, and clears them
+  when it is done. So don't place the sheet with a `transform` of its own (use margins or
+  `inset`), and don't mark those three `!important`.
+- An open animation needs nothing: the function switches it off (`animation: none`) from
+  the start of a drag until the sheet is detached, so it neither fights the finger nor plays
+  again on release.
+- Leave `touch-action` at its default on the sheet and on anything that scrolls in it. The
+  function keeps the page behind still by itself (it cancels the touch moves that have
+  nothing to scroll), and `touch-action: none` on a scrolling area stops it scrolling under
+  a finger. `.glass-dialog` sets none; only its grabber, which has nothing to scroll, has
+  `touch-action: none`.
 
 ### Toasts
 
@@ -543,6 +644,8 @@ Without React, use the [classes](#classes) in your templates:
 <button type="button" class="glass-btn glass-tinted glass-btn-lg">Buy tickets</button>
 <nav class="glass glass-dark glass-pill">…</nav>
 ```
+
+The swipe down to close comes from `@sofyan/glass/core`; see [Without React](#without-react).
 
 ## Develop
 

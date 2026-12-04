@@ -4,7 +4,7 @@
 // An .mjs file, like scripts/__tests__: it reads the stylesheets with node:fs.
 import { readFileSync } from 'node:fs';
 import postcss from 'postcss';
-import { GLASS_SHEET_MEDIA } from '../swipe.ts';
+import { GLASS_SHEET_MEDIA } from '../../core/swipe.ts';
 
 const parse = (file) =>
   postcss.parse(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));

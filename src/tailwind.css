@@ -25,7 +25,7 @@
    touch-first screens up to 1024px wide. The block form on purpose: the one-line
    `@custom-variant name (@media …)` splits a comma list into separate rules and breaks it.
    The query must stay the same string as in glass.css and GLASS_SHEET_MEDIA in
-   src/react/swipe.ts; a test checks. */
+   src/core/swipe.ts; a test checks. */
 @custom-variant lg-sheet {
   @media (max-width: 639.98px), (pointer: coarse) and (max-width: 1023.98px) {
     @slot;
