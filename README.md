@@ -62,7 +62,8 @@ colours.
 | Class                                                                                                  | What                                       |
 | ------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
 | `glass`                                                                                                | The base material                          |
-| `glass-btn` (+ `glass-btn-sm`, `glass-btn-lg`, `glass-btn-compact`, `glass-block`, `glass-outline`)    | Button, 44px touch target (32px compact)   |
+| `glass-btn` (+ `glass-btn-sm`, `glass-btn-lg`, `glass-btn-compact`, `glass-block`)                     | Button, 44px touch target (32px compact)   |
+| `glass-outline`, `glass-outline-danger`, `glass-soft`                                                  | Opaque button tones                        |
 | `glass-menu`, `glass-menu-item`, `glass-menu-separator`                                                | Popover menus                              |
 | `glass-menu-floating`, `glass-menu-label`, `glass-menu-item-danger`                                    | The dropdown menu (use `<GlassMenu>`)      |
 | `glass-sheet`, `glass-scrim`                                                                           | A panel and backdrop you position yourself |
@@ -91,9 +92,15 @@ Every value is a custom property. Override any of them on `:root` (or on an elem
 ```
 
 The accent colours (`--lg-accent`, `--lg-accent-strong`, `--lg-accent-2`,
-`--lg-accent-2-strong`) and the sheet fill (`--lg-sheet-fill`) are resolved where they are
-used, so they follow `--color-primary`, `--color-secondary` and the `--lg-c-*` neutrals
-wherever those are set, not only on `:root`.
+`--lg-accent-2-strong`, `--lg-accent-text`) and the sheet fill (`--lg-sheet-fill`) are
+resolved where they are used, so they follow `--color-primary`, `--color-secondary` and the
+`--lg-c-*` neutrals wherever those are set, not only on `:root`.
+
+The soft button (`glass-soft`, the `soft` variant of `<GlassButton>`) writes its text in
+`--lg-accent-text`. It is optional: by default it is the
+accent mixed 70% into the ink, which keeps 4.5:1 or more on the soft fill for the default
+blue and for violets such as `#6e56cf`, in light and dark (WCAG 1.4.3). With a light accent
+(orange, yellow), set `--lg-accent-text` to a darker shade.
 
 The solid danger and success tones (`glass-danger`, `glass-success`, the `danger` and
 `success` variants of `<GlassButton>`, and error and success toasts) fill with
@@ -158,8 +165,13 @@ import { Glass, GlassButton, GlassSheet } from '@sofyan/glass/react';
 A `<button>` that takes every prop of its element, plus:
 
 - `variant`: `glass` (the default), `dark`, `clear`, `primary`, `secondary`, `danger`,
-  `success` or `outline`. `outline` (`glass-outline`) is opaque: the paper fill, ink text and
-  a hairline edge, with no blur, sheen or shadow. It follows the dark theme.
+  `success`, `outline`, `danger-outline` or `soft`. The last three are opaque, with no blur,
+  sheen or shadow, and follow the dark theme:
+  - `outline` (`glass-outline`): the paper fill, ink text and a hairline edge.
+  - `danger-outline` (`glass-outline-danger`): the same in the danger colour, for a
+    destructive action that is not filled, so it is not mistaken for the default action.
+  - `soft` (`glass-soft`): the accent mixed into the paper, with accent text and no edge,
+    for secondary emphasis. See [Theming](#theming) for its text colour.
 - `size`: `sm`, `md` (the default) or `lg`.
 - `density`: `comfortable` (the default) or `compact`; see [Dense UIs](#dense-uis).
 - `block`: stretch to the container width.
@@ -175,6 +187,10 @@ backdrop blur either: their fills are opaque, so it would only cost paint time.
 asks for targets of at least 24×24 CSS px (SC 2.5.8 Target Size (Minimum), AA), which compact
 meets; the default 44px meets SC 2.5.5 Target Size (Enhanced), AAA. For a lighter weight, set
 `--lg-btn-weight` (see [Theming](#theming)).
+
+On a touch screen (`pointer: coarse`), compact buttons of every size are 44px tall, so they
+meet SC 2.5.5 too. Only the height changes: the padding and text stay compact. This is new in
+0.10.0, so compact buttons on touch screens are taller than before.
 
 ```tsx
 <GlassButton variant="outline" size="sm" density="compact">

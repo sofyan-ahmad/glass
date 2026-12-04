@@ -20,7 +20,7 @@
  *   - prefers-reduced-transparency    → near-opaque fill, no blur
  *   - prefers-contrast: more          → solid edges, no sheen
  *   - forced-colors: active           → line tabs mark the selected tab with a border, and
- *                                       outline buttons keep their edge as one
+ *                                       outline and soft buttons get one as their edge
  *   - prefers-reduced-motion          → no lift, press, slide or spin animations
  */
 
@@ -35,6 +35,9 @@
        on :root or on an element, to override it.
          --lg-accent           default var(--color-primary, #0a84ff)
          --lg-accent-strong    default var(--color-primary-dark, #0060df)
+         --lg-accent-text      default --lg-accent mixed 70%
+                               into --lg-c-ink: the text of .glass-soft. Optional; set it to
+                               a darker shade for a light accent (orange, yellow)
          --lg-accent-2         default var(--color-secondary, #5e5ce6)
          --lg-accent-2-strong  default var(--color-secondary-dark, #4b49c9)
          --lg-sheet-fill       default rgb(var(--lg-c-paper)), the <dialog> sheet's fill
@@ -282,8 +285,9 @@
   }
 
   /* Compact: for dense desktop UIs such as tables. WCAG 2.2 SC 2.5.8 Target Size (Minimum,
-     AA) asks for 24×24 CSS px; the default 44px meets SC 2.5.5 (Enhanced, AAA). The size
-     rules use :where() so a shape class (glass-pill, ...) still sets the radius. */
+     AA) asks for 24×24 CSS px; the default 44px meets SC 2.5.5 (Enhanced, AAA). A coarse
+     pointer (touch) gets 44px again, below. The size rules use :where() so a shape class
+     (glass-pill, ...) still sets the radius. */
   .glass-btn-compact {
     gap: 0.375rem;
     min-height: 32px;
@@ -304,6 +308,17 @@
     padding: 0.5rem 1rem;
     font-size: 0.875rem;
     line-height: 1.25rem;
+  }
+
+  /* SC 2.5.5 Target Size (Enhanced) is 44×44 CSS px. A coarse pointer (a finger) gets it; a
+     fine pointer (a mouse) keeps the dense size, which still meets the 24px of SC 2.5.8.
+     Only the height changes: the padding and text stay compact. */
+  @media (pointer: coarse) {
+    .glass-btn-compact,
+    .glass-btn-compact:where(.glass-btn-sm),
+    .glass-btn-compact:where(.glass-btn-lg) {
+      min-height: 44px;
+    }
   }
 
   .glass-block {
@@ -992,38 +1007,108 @@
     backdrop-filter: none;
   }
 
-  /* Outline: an opaque button in the theme's neutrals with a hairline edge, for dense UIs.
-     No blur, sheen, shadow or specular rim. */
-  .glass-outline {
-    --lg-fill: rgb(var(--lg-c-paper));
-    --lg-fill-hover: color-mix(in srgb, rgb(var(--lg-c-line)) 4%, rgb(var(--lg-c-paper)));
-    --lg-edge: rgb(var(--lg-c-line) / 0.14);
+  /* Opaque buttons for dense UIs. No blur, sheen, shadow or specular rim.
+       - Outline: the theme's neutrals with a hairline edge.
+       - Danger outline: the same in the danger colour, for a destructive action that is not
+         filled, so it is not mistaken for the default action.
+       - Soft: the accent mixed into the paper, with no edge, for secondary emphasis. */
+  .glass-outline,
+  .glass-outline-danger,
+  .glass-soft {
     --lg-shadow: 0 0 #0000;
     --lg-surface-sheen: none;
-    color: rgb(var(--lg-c-ink));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 
-  /* Without color-mix() (before Safari 16.2) the hover fill would be invalid, so clear. */
-  @supports not (color: color-mix(in srgb, red, red)) {
-    .glass-outline {
-      --lg-fill-hover: rgb(var(--lg-c-paper));
-    }
+  .glass-outline,
+  .glass-outline-danger {
+    --lg-fill: rgb(var(--lg-c-paper));
+  }
+
+  .glass-outline {
+    --lg-fill-hover: color-mix(in srgb, rgb(var(--lg-c-line)) 4%, rgb(var(--lg-c-paper)));
+    --lg-edge: rgb(var(--lg-c-line) / 0.14);
+    color: rgb(var(--lg-c-ink));
+  }
+
+  /* --lg-danger-text, not --lg-danger-fill: dark.css retunes it for the dark paper, where
+     #d70015 is only 3.2:1. Text on the fill, then on the hover fill (WCAG 1.4.3): light
+     #d70015 5.4:1 and 4.7:1, dark #ff6961 6.0:1 and 5.4:1. */
+  .glass-outline-danger {
+    --lg-fill-hover: color-mix(in srgb, var(--lg-danger-text) 8%, rgb(var(--lg-c-paper)));
+    --lg-edge: color-mix(in srgb, var(--lg-danger-text) 35%, transparent);
+    color: var(--lg-danger-text);
+  }
+
+  /* The text is the accent mixed toward the ink: darker on the light paper, lighter on the
+     dark one. With 80% accent, #0a84ff fails 4.5:1 (WCAG 1.4.3) on the hover fill, so 70%.
+     Text on the fill, then on the hover fill: #0a84ff light 5.3:1 and 4.9:1, dark 6.1:1 and
+     5.7:1; #6e56cf light 7.0:1 and 6.4:1, dark 5.1:1 and 4.8:1. */
+  .glass-soft {
+    --lg-fill: color-mix(
+      in srgb,
+      var(--lg-accent, var(--color-primary, #0a84ff)) 8%,
+      rgb(var(--lg-c-paper))
+    );
+    --lg-fill-hover: color-mix(
+      in srgb,
+      var(--lg-accent, var(--color-primary, #0a84ff)) 14%,
+      rgb(var(--lg-c-paper))
+    );
+    --lg-edge: transparent;
+    color: var(
+      --lg-accent-text,
+      color-mix(in srgb, var(--lg-accent, var(--color-primary, #0a84ff)) 70%, rgb(var(--lg-c-ink)))
+    );
   }
 
   .glass-outline:is(.glass-interactive, .glass-btn):hover {
     --lg-edge: rgb(var(--lg-c-line) / 0.2);
   }
 
-  .glass-outline::before {
+  .glass-outline-danger:is(.glass-interactive, .glass-btn):hover {
+    --lg-edge: color-mix(in srgb, var(--lg-danger-text) 50%, transparent);
+  }
+
+  .glass-outline::before,
+  .glass-outline-danger::before,
+  .glass-soft::before {
     content: none;
+  }
+
+  /* Without color-mix() (before Safari 16.2) a value that uses it is invalid, so fills and
+     edges would be clear and the soft text would inherit. Instead the hover keeps the paper,
+     and the danger outline and soft get the outline's edge. Soft takes ink text: the accent
+     itself (#0a84ff) is only 3.6:1 on white. */
+  @supports not (color: color-mix(in srgb, red, red)) {
+    .glass-outline,
+    .glass-outline-danger,
+    .glass-soft {
+      --lg-fill-hover: rgb(var(--lg-c-paper));
+    }
+
+    .glass-outline-danger,
+    .glass-outline-danger:is(.glass-interactive, .glass-btn):hover,
+    .glass-soft {
+      --lg-edge: rgb(var(--lg-c-line) / 0.14);
+    }
+
+    .glass-soft {
+      --lg-fill: rgb(var(--lg-c-paper));
+      color: var(--lg-accent-text, rgb(var(--lg-c-ink)));
+    }
   }
 
   @media (prefers-contrast: more) {
     .glass-outline,
     .glass-outline:is(.glass-interactive, .glass-btn):hover {
       --lg-edge: rgb(var(--lg-c-line) / 0.45);
+    }
+
+    .glass-outline-danger,
+    .glass-outline-danger:is(.glass-interactive, .glass-btn):hover {
+      --lg-edge: var(--lg-danger-text);
     }
   }
 
@@ -1392,8 +1477,11 @@
       border-inline-start: 2px solid Highlight;
     }
 
-    /* The outline's edge is a shadow too. */
-    .glass-outline {
+    /* The outline edges are shadows too, and the soft fill is forced to the background, so
+       these buttons get a border as their edge. */
+    .glass-outline,
+    .glass-outline-danger,
+    .glass-soft {
       border: 1px solid ButtonText;
     }
   }

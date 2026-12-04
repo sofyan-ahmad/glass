@@ -11,6 +11,16 @@ describe('glassButtonClasses', () => {
     expect(glassButtonClasses({ variant: 'outline' })).toBe('glass-btn glass-outline');
   });
 
+  it('gives the soft variant the glass-soft tone', () => {
+    expect(glassButtonClasses({ variant: 'soft' })).toBe('glass-btn glass-soft');
+  });
+
+  it('gives the danger-outline variant the glass-outline-danger tone', () => {
+    expect(glassButtonClasses({ variant: 'danger-outline' })).toBe(
+      'glass-btn glass-outline-danger',
+    );
+  });
+
   it('adds glass-btn-compact for the compact density, and nothing for comfortable', () => {
     expect(glassButtonClasses({ density: 'compact' })).toBe('glass-btn glass-btn-compact');
     expect(glassButtonClasses({ density: 'comfortable' })).toBe('glass-btn');
@@ -43,6 +53,8 @@ describe('GlassButton', () => {
     { variant: 'outline' },
     { density: 'compact' },
     { variant: 'outline', size: 'sm', density: 'compact' },
+    { variant: 'soft', density: 'compact' },
+    { variant: 'danger-outline', size: 'lg' },
     { variant: 'primary', size: 'lg', density: 'comfortable', block: true },
   ])('has the classes glassButtonClasses gives for %o', (options) => {
     render(<GlassButton {...options}>Save</GlassButton>);
@@ -50,6 +62,15 @@ describe('GlassButton', () => {
     expect(screen.getByRole('button', { name: 'Save' }).className).toBe(
       glassButtonClasses(options),
     );
+  });
+
+  it.each([
+    ['soft', 'glass-btn glass-soft'],
+    ['danger-outline', 'glass-btn glass-outline-danger'],
+  ] as const)('renders the %s variant with its tone class', (variant, className) => {
+    render(<GlassButton variant={variant}>Archive</GlassButton>);
+
+    expect(screen.getByRole('button', { name: 'Archive' }).className).toBe(className);
   });
 
   it('puts its className after its own classes', () => {

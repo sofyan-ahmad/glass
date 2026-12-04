@@ -84,7 +84,9 @@
         .glass-tinted-secondary,
         .glass-danger,
         .glass-success,
-        .glass-outline
+        .glass-outline,
+        .glass-outline-danger,
+        .glass-soft
       )
     ) {
     --lg-fill: rgba(36, 36, 40, 0.88);
@@ -99,7 +101,9 @@
         .glass-tinted-secondary,
         .glass-danger,
         .glass-success,
-        .glass-outline
+        .glass-outline,
+        .glass-outline-danger,
+        .glass-soft
       )
     ) {
     --lg-fill: rgba(30, 30, 34, 0.92);

@@ -2,7 +2,16 @@ import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { cx } from './cx';
 
 export type GlassButtonVariant =
-  'glass' | 'dark' | 'clear' | 'primary' | 'secondary' | 'danger' | 'success' | 'outline';
+  | 'glass'
+  | 'dark'
+  | 'clear'
+  | 'primary'
+  | 'secondary'
+  | 'danger'
+  | 'success'
+  | 'outline'
+  | 'soft'
+  | 'danger-outline';
 export type GlassButtonSize = 'sm' | 'md' | 'lg';
 export type GlassButtonDensity = 'comfortable' | 'compact';
 
@@ -15,6 +24,8 @@ const VARIANT_CLASS: Record<GlassButtonVariant, string | undefined> = {
   danger: 'glass-danger',
   success: 'glass-success',
   outline: 'glass-outline',
+  soft: 'glass-soft',
+  'danger-outline': 'glass-outline-danger',
 };
 
 const SIZE_CLASS: Record<GlassButtonSize, string | undefined> = {
@@ -31,7 +42,10 @@ const DENSITY_CLASS: Record<GlassButtonDensity, string | undefined> = {
 export interface GlassButtonOptions {
   variant?: GlassButtonVariant;
   size?: GlassButtonSize;
-  /** `compact` for dense desktop UIs such as tables: 32px tall (28px sm, 40px lg), not 44px. */
+  /**
+   * `compact` for dense desktop UIs such as tables: 32px tall (28px sm, 40px lg) with a mouse,
+   * not 44px. On a touch screen (a coarse pointer) it stays 44px tall.
+   */
   density?: GlassButtonDensity;
   /** Stretch to the container width. */
   block?: boolean;
@@ -59,7 +73,10 @@ export function glassButtonClasses({
 export interface GlassButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>, GlassButtonOptions {}
 
-/** A glass button with a 44px touch target (32px when compact). Defaults to `type="button"`. */
+/**
+ * A glass button with a 44px touch target (32px when compact, with a mouse). Defaults to
+ * `type="button"`.
+ */
 export const GlassButton = forwardRef<HTMLButtonElement, GlassButtonProps>(function GlassButton(
   { variant, size, density, block, className, type = 'button', ...rest },
   ref,
