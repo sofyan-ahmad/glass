@@ -153,6 +153,28 @@ describe('buttonsCss', () => {
     expect(output).toContain('/* About the button. */\n.glass-btn {');
   });
 
+  it.each(['@supports not (color: red)', '@media (prefers-contrast: more)'])(
+    'keeps the button rules of an @media nested in %s, and drops one left empty',
+    (outer) => {
+      const css = fixture(
+        `${outer} {\n  .glass-soft {\n    color: red;\n  }\n\n` +
+          '  @media (hover: hover) {\n    .glass-lift:hover {\n      color: blue;\n    }\n  }\n\n' +
+          '  @media (hover: hover) {\n' +
+          '    .glass-outline:is(.glass-interactive, .glass-btn):hover {\n' +
+          '      color: green;\n    }\n  }\n}\n',
+      );
+
+      const output = buttonsCss(css);
+
+      expect(output).toContain(
+        `${outer} {\n  :where(.glass-btn).glass-soft {\n    color: red;\n  }\n\n` +
+          '  @media (hover: hover) {\n    .glass-outline.glass-btn:hover {\n' +
+          '      color: green;\n    }\n  }\n}\n',
+      );
+      expect(output).not.toContain('glass-lift');
+    },
+  );
+
   it('drops the keyframes no kept rule uses, and keeps the ones it uses', () => {
     const css = fixture(
       '.glass-btn {\n  animation: lg-spin 1s linear;\n}\n.glass-menu {\n  animation: lg-pop 1s;\n}\n@keyframes lg-spin {\n  to {\n    transform: rotate(1turn);\n  }\n}\n@keyframes lg-pop {\n  from {\n    transform: scale(0.9);\n  }\n}\n',

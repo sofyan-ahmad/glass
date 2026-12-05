@@ -243,8 +243,14 @@
       box-shadow var(--lg-duration) var(--lg-ease-out);
   }
 
-  :is(.glass-interactive, .glass-btn):hover {
-    background-color: var(--lg-fill-hover);
+  /* Every :hover rule sits in @media (hover: hover), like Tailwind v4's hover: variant. On a
+     touch screen :hover sticks after a tap, so a tapped button would keep its hover fill until
+     the next tap somewhere else. Each wrapper stays where the rule was, so the cascade is the
+     same on a device that can hover; :active and :focus-visible stay outside. */
+  @media (hover: hover) {
+    :is(.glass-interactive, .glass-btn):hover {
+      background-color: var(--lg-fill-hover);
+    }
   }
 
   :is(.glass-interactive, .glass-btn):active {
@@ -266,9 +272,11 @@
       background-color var(--lg-duration-fast) ease;
   }
 
-  .glass-lift:hover {
-    --lg-shadow: var(--lg-shadow-lg);
-    transform: translateY(-4px);
+  @media (hover: hover) {
+    .glass-lift:hover {
+      --lg-shadow: var(--lg-shadow-lg);
+      transform: translateY(-4px);
+    }
   }
 
   /* ── Composite components ───────────────────────────────────────────── */
@@ -400,7 +408,13 @@
       transform var(--lg-duration-fast) ease;
   }
 
-  .glass-menu-item:hover,
+  @media (hover: hover) {
+    .glass-menu-item:hover {
+      background-color: rgba(15, 23, 42, 0.06);
+      outline: none;
+    }
+  }
+
   .glass-menu-item:focus-visible {
     background-color: rgba(15, 23, 42, 0.06);
     outline: none;
@@ -796,8 +810,10 @@
     transition: background-color var(--lg-duration-fast) ease;
   }
 
-  .glass-toast-dismiss:hover {
-    background-color: rgba(127, 127, 127, 0.18);
+  @media (hover: hover) {
+    .glass-toast-dismiss:hover {
+      background-color: rgba(127, 127, 127, 0.18);
+    }
   }
 
   .glass-toast-dismiss:focus-visible {
@@ -864,8 +880,10 @@
     border-radius: calc(var(--lg-radius-lg) - 0.25rem);
   }
 
-  .glass-tab:not(:disabled):hover {
-    background-color: rgb(var(--lg-c-line) / 0.06);
+  @media (hover: hover) {
+    .glass-tab:not(:disabled):hover {
+      background-color: rgb(var(--lg-c-line) / 0.06);
+    }
   }
 
   /* Selected: raised, outlined and bolder, not only a different colour. */
@@ -979,7 +997,12 @@
     color: var(--lg-dark-text);
   }
 
-  .glass-dark .glass-menu-item:hover,
+  @media (hover: hover) {
+    .glass-dark .glass-menu-item:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+  }
+
   .glass-dark .glass-menu-item:focus-visible {
     background-color: rgba(255, 255, 255, 0.1);
   }
@@ -1167,12 +1190,24 @@
   }
 
   /* The soft text. */
-  .glass-ghost-accent,
-  .glass-dashed:is(.glass-interactive, .glass-btn):hover {
+  .glass-ghost-accent {
     color: var(
       --lg-accent-text,
       color-mix(in srgb, var(--lg-accent, var(--color-primary, #0a84ff)) 70%, rgb(var(--lg-c-ink)))
     );
+  }
+
+  @media (hover: hover) {
+    .glass-dashed:is(.glass-interactive, .glass-btn):hover {
+      color: var(
+        --lg-accent-text,
+        color-mix(
+          in srgb,
+          var(--lg-accent, var(--color-primary, #0a84ff)) 70%,
+          rgb(var(--lg-c-ink))
+        )
+      );
+    }
   }
 
   .glass-ghost-danger {
@@ -1213,29 +1248,31 @@
     );
   }
 
-  .glass-outline:is(.glass-interactive, .glass-btn):hover {
-    --lg-edge: rgb(var(--lg-c-line) / 0.2);
-  }
+  @media (hover: hover) {
+    .glass-outline:is(.glass-interactive, .glass-btn):hover {
+      --lg-edge: rgb(var(--lg-c-line) / 0.2);
+    }
 
-  .glass-outline-danger:is(.glass-interactive, .glass-btn):hover,
-  .glass-outline-danger-hover:is(.glass-interactive, .glass-btn):hover {
-    --lg-edge: color-mix(in srgb, var(--lg-danger-text) 50%, transparent);
-  }
+    .glass-outline-danger:is(.glass-interactive, .glass-btn):hover,
+    .glass-outline-danger-hover:is(.glass-interactive, .glass-btn):hover {
+      --lg-edge: color-mix(in srgb, var(--lg-danger-text) 50%, transparent);
+    }
 
-  .glass-outline-danger-hover:is(.glass-interactive, .glass-btn):hover {
-    color: var(--lg-danger-text);
-  }
+    .glass-outline-danger-hover:is(.glass-interactive, .glass-btn):hover {
+      color: var(--lg-danger-text);
+    }
 
-  .glass-ghost:is(.glass-interactive, .glass-btn):hover {
-    color: rgb(var(--lg-c-ink));
-  }
+    .glass-ghost:is(.glass-interactive, .glass-btn):hover {
+      color: rgb(var(--lg-c-ink));
+    }
 
-  .glass-dashed:is(.glass-interactive, .glass-btn):hover {
-    border-color: color-mix(
-      in srgb,
-      var(--lg-accent, var(--color-primary, #0a84ff)) 50%,
-      transparent
-    );
+    .glass-dashed:is(.glass-interactive, .glass-btn):hover {
+      border-color: color-mix(
+        in srgb,
+        var(--lg-accent, var(--color-primary, #0a84ff)) 50%,
+        transparent
+      );
+    }
   }
 
   .glass-outline::before,
@@ -1268,10 +1305,15 @@
     }
 
     .glass-outline-danger,
-    .glass-outline-danger:is(.glass-interactive, .glass-btn):hover,
-    .glass-outline-danger-hover:is(.glass-interactive, .glass-btn):hover,
     .glass-soft {
       --lg-edge: rgb(var(--lg-c-line) / 0.14);
+    }
+
+    @media (hover: hover) {
+      .glass-outline-danger:is(.glass-interactive, .glass-btn):hover,
+      .glass-outline-danger-hover:is(.glass-interactive, .glass-btn):hover {
+        --lg-edge: rgb(var(--lg-c-line) / 0.14);
+      }
     }
 
     .glass-soft {
@@ -1289,9 +1331,14 @@
       --lg-fill-hover: transparent;
     }
 
-    .glass-ghost-accent,
-    .glass-dashed:is(.glass-interactive, .glass-btn):hover {
+    .glass-ghost-accent {
       color: var(--lg-accent-text, rgb(var(--lg-c-ink)));
+    }
+
+    @media (hover: hover) {
+      .glass-dashed:is(.glass-interactive, .glass-btn):hover {
+        color: var(--lg-accent-text, rgb(var(--lg-c-ink)));
+      }
     }
 
     .glass-inverse {
@@ -1301,23 +1348,35 @@
 
   @media (prefers-contrast: more) {
     .glass-outline,
-    .glass-outline-danger-hover,
-    .glass-outline:is(.glass-interactive, .glass-btn):hover {
+    .glass-outline-danger-hover {
       --lg-edge: rgb(var(--lg-c-line) / 0.45);
     }
 
-    .glass-outline-danger,
-    .glass-outline-danger:is(.glass-interactive, .glass-btn):hover,
-    .glass-outline-danger-hover:is(.glass-interactive, .glass-btn):hover {
+    @media (hover: hover) {
+      .glass-outline:is(.glass-interactive, .glass-btn):hover {
+        --lg-edge: rgb(var(--lg-c-line) / 0.45);
+      }
+    }
+
+    .glass-outline-danger {
       --lg-edge: var(--lg-danger-text);
+    }
+
+    @media (hover: hover) {
+      .glass-outline-danger:is(.glass-interactive, .glass-btn):hover,
+      .glass-outline-danger-hover:is(.glass-interactive, .glass-btn):hover {
+        --lg-edge: var(--lg-danger-text);
+      }
     }
 
     .glass-dashed {
       border-color: rgb(var(--lg-c-line) / 0.45);
     }
 
-    .glass-dashed:is(.glass-interactive, .glass-btn):hover {
-      border-color: var(--lg-accent, var(--color-primary, #0a84ff));
+    @media (hover: hover) {
+      .glass-dashed:is(.glass-interactive, .glass-btn):hover {
+        border-color: var(--lg-accent, var(--color-primary, #0a84ff));
+      }
     }
   }
 
@@ -1469,8 +1528,10 @@
     transition: background-color var(--lg-duration-fast) ease;
   }
 
-  .glass-dialog-close:hover {
-    background-color: rgb(var(--lg-c-line) / 0.1);
+  @media (hover: hover) {
+    .glass-dialog-close:hover {
+      background-color: rgb(var(--lg-c-line) / 0.1);
+    }
   }
 
   .glass-dialog-close:focus-visible {
@@ -1724,9 +1785,14 @@
     }
 
     :is(.glass-interactive, .glass-btn):active,
-    .glass-menu-item:active,
-    .glass-lift:hover {
+    .glass-menu-item:active {
       transform: none;
+    }
+
+    @media (hover: hover) {
+      .glass-lift:hover {
+        transform: none;
+      }
     }
   }
 }

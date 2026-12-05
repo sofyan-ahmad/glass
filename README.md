@@ -10,7 +10,9 @@ their own.
   unlayered or that support browsers without cascade layers.
 - **Accessible.** Fallbacks for no `backdrop-filter`, reduced transparency, more contrast
   and reduced motion. A tap outside the sheet is the single-tap alternative to the swipe
-  (WCAG 2.5.1, 2.5.7); the close button stays for screen readers and keyboards.
+  (WCAG 2.5.1, 2.5.7); the close button stays for screen readers and keyboards. Hover
+  styles apply only in `@media (hover: hover)`, as with Tailwind v4's `hover:`, so a tapped
+  button does not keep its hover fill on a touch screen.
 - **Safari first.** No effect depends on Chromium-only features; refraction is an opt-in
   extra that only Chromium draws.
 
