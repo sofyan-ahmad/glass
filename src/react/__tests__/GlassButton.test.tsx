@@ -37,6 +37,48 @@ describe('glassButtonClasses', () => {
       glassButtonClasses({ variant: 'danger', size: 'lg', density: 'compact', block: true }),
     ).toBe('glass-btn glass-danger glass-btn-lg glass-btn-compact glass-block');
   });
+
+  it.each([
+    ['outline-danger-hover', 'glass-outline-danger-hover'],
+    ['ghost', 'glass-ghost'],
+    ['ghost-accent', 'glass-ghost-accent'],
+    ['ghost-danger', 'glass-ghost-danger'],
+    ['ghost-success', 'glass-ghost-success'],
+    ['ghost-inverse', 'glass-ghost-inverse'],
+    ['dashed', 'glass-dashed'],
+    ['inverse', 'glass-inverse'],
+  ] as const)('gives the %s variant the %s tone', (variant, tone) => {
+    expect(glassButtonClasses({ variant })).toBe(`glass-btn ${tone}`);
+  });
+
+  it('adds glass-btn-reach for the reach touch target, and nothing for grow', () => {
+    expect(glassButtonClasses({ density: 'compact', touchTarget: 'reach' })).toBe(
+      'glass-btn glass-btn-compact glass-btn-reach',
+    );
+    expect(glassButtonClasses({ density: 'compact', touchTarget: 'grow' })).toBe(
+      'glass-btn glass-btn-compact',
+    );
+  });
+
+  it('adds glass-pill for pill', () => {
+    expect(glassButtonClasses({ pill: true })).toBe('glass-btn glass-pill');
+    expect(glassButtonClasses({ pill: false })).toBe('glass-btn');
+  });
+
+  it('puts every option in a fixed order', () => {
+    expect(
+      glassButtonClasses({
+        variant: 'ghost',
+        size: 'sm',
+        density: 'compact',
+        touchTarget: 'reach',
+        block: true,
+        pill: true,
+      }),
+    ).toBe(
+      'glass-btn glass-ghost glass-btn-sm glass-btn-compact glass-btn-reach glass-block glass-pill',
+    );
+  });
 });
 
 describe('GlassButton', () => {
@@ -56,6 +98,9 @@ describe('GlassButton', () => {
     { variant: 'soft', density: 'compact' },
     { variant: 'danger-outline', size: 'lg' },
     { variant: 'primary', size: 'lg', density: 'comfortable', block: true },
+    { variant: 'ghost-accent', density: 'compact', touchTarget: 'reach' },
+    { variant: 'dashed', size: 'sm', pill: true },
+    { variant: 'inverse', touchTarget: 'grow', pill: false },
   ])('has the classes glassButtonClasses gives for %o', (options) => {
     render(<GlassButton {...options}>Save</GlassButton>);
 
@@ -71,6 +116,34 @@ describe('GlassButton', () => {
     render(<GlassButton variant={variant}>Archive</GlassButton>);
 
     expect(screen.getByRole('button', { name: 'Archive' }).className).toBe(className);
+  });
+
+  it.each([
+    ['ghost', 'glass-btn glass-ghost'],
+    ['dashed', 'glass-btn glass-dashed'],
+    ['outline-danger-hover', 'glass-btn glass-outline-danger-hover'],
+  ] as const)('renders the %s variant with its tone class', (variant, className) => {
+    render(<GlassButton variant={variant}>Remove</GlassButton>);
+
+    expect(screen.getByRole('button', { name: 'Remove' }).className).toBe(className);
+  });
+
+  it('keeps touchTarget and pill off the <button>, without a React warning', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      render(
+        <GlassButton density="compact" touchTarget="reach" pill>
+          Edit
+        </GlassButton>,
+      );
+
+      const button = screen.getByRole('button', { name: 'Edit' });
+      expect(button.className).toBe('glass-btn glass-btn-compact glass-btn-reach glass-pill');
+      expect(button.getAttributeNames().sort()).toEqual(['class', 'type']);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
   });
 
   it('puts its className after its own classes', () => {

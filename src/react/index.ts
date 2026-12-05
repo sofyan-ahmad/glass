@@ -7,6 +7,7 @@ export type {
   GlassButtonVariant,
   GlassButtonSize,
   GlassButtonDensity,
+  GlassButtonTouchTarget,
 } from './GlassButton';
 export { GlassConfirm, useGlassConfirm } from './GlassConfirm';
 export type {

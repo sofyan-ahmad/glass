@@ -57,13 +57,33 @@ own CSS. There is no unlayered `tailwind.css`, since it only makes sense with la
 Tailwind; see [Using it in each kind of app](#using-it-in-each-kind-of-app) for the `lg-*`
 colours.
 
+The button only, when your app already has classes of its own named `.glass`, `.glass-thick`,
+`.glass-bar` or `.glass-edge`, so it cannot import `glass.css`:
+
+```css
+@import 'tailwindcss';
+@import '@sofyan/glass/buttons.css'; /* instead of tailwind.css or glass.css */
+@import '@sofyan/glass/dark.css'; /* optional */
+```
+
+`buttons.css` is built from `glass.css`: the tokens and every button rule (`glass-btn`, its
+sizes, densities and variants, `glass-block`, `glass-pill`), in the same cascade layers, and
+nothing else. Every rule needs the class `glass-btn`, so it styles no other element; the
+variants are scoped with `:where(.glass-btn)`, so they are as specific as in `glass.css`.
+It works without Tailwind too. `glass.css` already holds all of it, and `tailwind.css`
+imports `glass.css`: **import `buttons.css` or one of those, never both**, or the second copy
+changes which rules win. There is no unlayered `buttons.css`, and no `lg-*` Tailwind colours
+come with it (copy the `@theme` block from
+[Using it in each kind of app](#using-it-in-each-kind-of-app) if you want them).
+
 ### Classes
 
 | Class                                                                                                  | What                                       |
 | ------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
 | `glass`                                                                                                | The base material                          |
-| `glass-btn` (+ `glass-btn-sm`, `glass-btn-lg`, `glass-btn-compact`, `glass-block`)                     | Button, 44px touch target (32px compact)   |
-| `glass-outline`, `glass-outline-danger`, `glass-soft`                                                  | Opaque button tones                        |
+| `glass-btn` (+ `glass-btn-sm`, `glass-btn-lg`, `glass-btn-compact`, `glass-btn-reach`, `glass-block`)  | Button, 44px touch target (32px compact)   |
+| `glass-outline`, `glass-outline-danger`, `glass-outline-danger-hover`, `glass-soft`                    | Flat button tones                          |
+| `glass-ghost` (+ `-accent`, `-danger`, `-success`, `-inverse`), `glass-dashed`, `glass-inverse`        | Flat button tones                          |
 | `glass-menu`, `glass-menu-item`, `glass-menu-separator`                                                | Popover menus                              |
 | `glass-menu-floating`, `glass-menu-label`, `glass-menu-item-danger`                                    | The dropdown menu (use `<GlassMenu>`)      |
 | `glass-sheet`, `glass-scrim`                                                                           | A panel and backdrop you position yourself |
@@ -109,6 +129,24 @@ The solid danger and success tones (`glass-danger`, `glass-success`, the `danger
 keep that if you change them.
 
 `--lg-btn-weight` sets the font weight of buttons (default 600), say 500 for a dashboard.
+
+`--lg-btn-radius` sets the radius of buttons at every size and density. Unset, a button keeps
+`--lg-radius-sm` (10px), and a compact one 0.625rem (0.5rem with `size="sm"`). Set it to
+`9999px` for capsules everywhere; `glass-pill` (the `pill` option) still rounds one button
+fully either way.
+
+The flat buttons read a few more tokens, each with a default that follows the theme:
+
+| Token               | Default                                | Used for                             |
+| ------------------- | -------------------------------------- | ------------------------------------ |
+| `--lg-ink-soft`     | `rgb(var(--lg-c-ink) / 0.7)`           | Text of `ghost` and `dashed` at rest |
+| `--lg-hover-fill`   | `rgb(var(--lg-c-line) / 0.06)`         | Hover fill of `ghost`                |
+| `--lg-dash`         | `rgb(var(--lg-c-line) / 0.3)`          | Border of `dashed`                   |
+| `--lg-inverse-text` | `--lg-accent` mixed 70% into `#1d1d1f` | Text of `inverse` (always on white)  |
+| `--lg-success-text` | `#1a7f37` (`#30d158` in `dark.css`)    | Text of `ghost-success`              |
+
+`--lg-success-text`, like `--lg-danger-text`, keeps 4.5:1 or more on the paper and on the
+ghost's hover fill (WCAG 1.4.3); keep that if you change it.
 
 See the top of [`src/glass.css`](src/glass.css) for the full list.
 
@@ -164,21 +202,48 @@ import { Glass, GlassButton, GlassSheet } from '@sofyan/glass/react';
 
 A `<button>` that takes every prop of its element, plus:
 
-- `variant`: `glass` (the default), `dark`, `clear`, `primary`, `secondary`, `danger`,
-  `success`, `outline`, `danger-outline` or `soft`. The last three are opaque, with no blur,
-  sheen or shadow, and follow the dark theme:
-  - `outline` (`glass-outline`): the paper fill, ink text and a hairline edge.
-  - `danger-outline` (`glass-outline-danger`): the same in the danger colour, for a
-    destructive action that is not filled, so it is not mistaken for the default action.
-  - `soft` (`glass-soft`): the accent mixed into the paper, with accent text and no edge,
-    for secondary emphasis. See [Theming](#theming) for its text colour.
+- `variant`: one of the variants below; `glass` is the default.
 - `size`: `sm`, `md` (the default) or `lg`.
 - `density`: `comfortable` (the default) or `compact`; see [Dense UIs](#dense-uis).
+- `touchTarget`: `grow` (the default) or `reach`, how a compact button meets the 44px touch
+  target on a touch screen; see [Dense UIs](#dense-uis).
 - `block`: stretch to the container width.
+- `pill`: fully rounded ends (`glass-pill`), at every size.
 - `type` defaults to `"button"`, so it never submits a form by accident.
+
+| `variant`              | Class                        | Look                                                                                     |
+| ---------------------- | ---------------------------- | ---------------------------------------------------------------------------------------- |
+| `glass`                | (none)                       | The light glass                                                                          |
+| `dark`, `clear`        | `glass-dark`, `glass-clear`  | Dark glass, clear glass (over media)                                                     |
+| `primary`, `secondary` | `glass-tinted`, `-secondary` | Solid accent fill, white text                                                            |
+| `danger`, `success`    | `glass-danger`, `-success`   | Solid danger or success fill, white text                                                 |
+| `outline`              | `glass-outline`              | The paper fill, ink text and a hairline edge                                             |
+| `danger-outline`       | `glass-outline-danger`       | The same in the danger colour, for a destructive action that is not the default one      |
+| `outline-danger-hover` | `glass-outline-danger-hover` | An outline at rest that turns into the danger outline on hover, in a row of neutral ones |
+| `soft`                 | `glass-soft`                 | The accent mixed into the paper, accent text, no edge; secondary emphasis                |
+| `ghost`                | `glass-ghost`                | No fill and no edge, soft ink text; a light grey fill and full ink on hover              |
+| `ghost-accent`         | `glass-ghost-accent`         | A ghost with the soft button's accent text, and an accent tint on hover                  |
+| `ghost-danger`         | `glass-ghost-danger`         | A ghost in the danger text colour                                                        |
+| `ghost-success`        | `glass-ghost-success`        | A ghost in the success text colour                                                       |
+| `ghost-inverse`        | `glass-ghost-inverse`        | A ghost with white text, for a dark stage, a photo or an accent ground                   |
+| `dashed`               | `glass-dashed`               | No fill and a dashed border, for an empty slot or an "add" action; accent on hover       |
+| `inverse`              | `glass-inverse`              | White fill with accent text, for a dark stage or an accent ground                        |
+
+From `outline` down, the variants are flat: no blur, sheen, shadow or specular rim. They
+follow the dark theme, except `ghost-inverse` and `inverse`, which are made for a dark or
+coloured ground in both themes. Every default text colour keeps 4.5:1 or more (WCAG 1.4.3) on
+the paper and on its hover fill. The ghosts and `dashed` are clear, so their text sits on
+whatever is behind them: keep that ground close to the paper. On the light canvas
+(`glass-canvas`), `ghost-danger` and `ghost-success` drop to 4.3:1 and 4.2:1 on hover, so put
+them on the paper there. `ghost-inverse` is white text, so its ground must be dark enough for
+4.5:1 (the default accent `#0a84ff` is not: 3.6:1). See [Theming](#theming) for the tokens
+they read.
 
 On a button, the solid variants (`primary`, `secondary`, `danger`, `success`) draw no
 backdrop blur either: their fills are opaque, so it would only cost paint time.
+
+For capsule buttons everywhere, set `--lg-btn-radius: 9999px` (see [Theming](#theming)). For
+the button without the rest of the CSS, import `buttons.css` (see [CSS](#css)).
 
 #### Dense UIs
 
@@ -195,6 +260,21 @@ meet SC 2.5.5 too. Only the height changes: the padding and text stay compact. T
 ```tsx
 <GlassButton variant="outline" size="sm" density="compact">
   Edit
+</GlassButton>
+```
+
+To keep a dense row its height on a phone too, add `touchTarget="reach"`
+(`glass-btn-reach`). The button then keeps its compact height on a touch screen, and an
+invisible `::after` makes the area that takes the press 44px tall, centred on the button.
+SC 2.5.8 and SC 2.5.5 measure that area, not the painted box. Only with a coarse pointer: a
+mouse gets the plain button. On a comfortable button it changes nothing, since that one is
+44px already. The hit area reaches up to 8px above and below the button (6px for the
+default size), so leave that much room to the rows above and below, and do not clip the
+button with `overflow: hidden`.
+
+```tsx
+<GlassButton variant="ghost" size="sm" density="compact" touchTarget="reach">
+  Reply
 </GlassButton>
 ```
 
@@ -676,6 +756,7 @@ Pick one stylesheet, then the markup that fits your framework:
 | Tailwind v4 (layered, as `@import 'tailwindcss'` loads it)   | `tailwind.css` (+ `dark.css`)                             |
 | No Tailwind                                                  | `glass.css` (+ `dark.css`)                                |
 | Own CSS unlayered, or must support browsers without `@layer` | `glass.unlayered.css` (+ `dark.unlayered.css`)            |
+| Own classes named `.glass`, `.glass-thick`, ...; button only | `buttons.css` (+ `dark.css`), instead of the above        |
 | React 18 or 19                                               | `@sofyan/glass/react` components, on top of that CSS file |
 | Vue, Blade/Livewire or plain HTML                            | The classes directly, on top of that CSS file             |
 

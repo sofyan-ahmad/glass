@@ -1,6 +1,8 @@
 // tsup builds the JS. The stylesheets ship as written, plus an unlayered build of glass.css
-// and dark.css for apps that can't use cascade layers (see unlayer.mjs).
+// and dark.css for apps that can't use cascade layers (see unlayer.mjs), and buttons.css, the
+// button alone, for apps whose own classes clash with the other glass ones (see buttons-css.mjs).
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { buttonsCss } from './buttons-css.mjs';
 import { unlayer } from './unlayer.mjs';
 
 /** Lines of a block comment, ` * `-prefixed; an empty string is a blank line. */
@@ -105,3 +107,5 @@ for (const { source, output, header } of UNLAYERED) {
   for (const [find, replacement] of header) css = replaceOnce(css, find, replacement, from);
   writeFileSync(`dist/${output}`, unlayer(css, { from }));
 }
+
+writeFileSync('dist/buttons.css', buttonsCss(readFileSync('src/glass.css', 'utf8')));

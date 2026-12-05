@@ -9,8 +9,8 @@
  * Then add class="dark" or data-theme="dark" to any element: <html> for the whole page,
  * or a wrapper for one part of it. Everything inside follows.
  *
- * It only retunes tokens (neutrals, danger text, the light glass, shadows) and the denser
- * fills of menus and sheets. Tones you set yourself (glass-dark, glass-clear, glass-tinted, ...)
+ * It only retunes tokens (neutrals, danger and success text, the light glass, shadows) and
+ * the denser fills of menus and sheets. Tones you set yourself (glass-dark, glass-clear, ...)
  * stay as they are.
  */
 
@@ -34,6 +34,9 @@
 
     /* 4.5:1 or more on the dark paper, raised and canvas neutrals. */
     --lg-danger-text: #ff6961;
+    /* The iOS dark-mode green: 8.4:1 on the dark paper, 6.9:1 on raised, 9.7:1 on canvas, and
+       7.3:1 on the ghost's hover fill over the paper (WCAG 1.4.3). */
+    --lg-success-text: #30d158;
 
     --lg-light-fill: rgba(30, 30, 32, 0.66);
     --lg-light-fill-hover: rgba(44, 44, 46, 0.76);
@@ -86,7 +89,15 @@
         .glass-success,
         .glass-outline,
         .glass-outline-danger,
-        .glass-soft
+        .glass-outline-danger-hover,
+        .glass-soft,
+        .glass-ghost,
+        .glass-ghost-accent,
+        .glass-ghost-danger,
+        .glass-ghost-success,
+        .glass-ghost-inverse,
+        .glass-dashed,
+        .glass-inverse
       )
     ) {
     --lg-fill: rgba(36, 36, 40, 0.88);
@@ -103,7 +114,15 @@
         .glass-success,
         .glass-outline,
         .glass-outline-danger,
-        .glass-soft
+        .glass-outline-danger-hover,
+        .glass-soft,
+        .glass-ghost,
+        .glass-ghost-accent,
+        .glass-ghost-danger,
+        .glass-ghost-success,
+        .glass-ghost-inverse,
+        .glass-dashed,
+        .glass-inverse
       )
     ) {
     --lg-fill: rgba(30, 30, 34, 0.92);
