@@ -1,4 +1,3 @@
-/** Join class names, skipping falsy values. */
-export function cx(...parts: Array<string | false | null | undefined>): string {
-  return parts.filter(Boolean).join(' ');
-}
+// cx lives in core/cx.ts, framework-free, so core/buttonClasses.ts can use it. Re-exported
+// so imports of this file keep working.
+export { cx } from '../core/cx';

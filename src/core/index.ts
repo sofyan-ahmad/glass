@@ -7,3 +7,11 @@ export {
   REOPEN_AFTER_MS,
 } from './swipe';
 export type { AttachSwipeToCloseOptions, ReleaseState } from './swipe';
+export { glassButtonClasses } from './buttonClasses';
+export type {
+  GlassButtonOptions,
+  GlassButtonVariant,
+  GlassButtonSize,
+  GlassButtonDensity,
+  GlassButtonTouchTarget,
+} from './buttonClasses';

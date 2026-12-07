@@ -132,6 +132,10 @@ keep that if you change them.
 
 `--lg-btn-weight` sets the font weight of buttons (default 600), say 500 for a dashboard.
 
+`--lg-ring` sets the colour of the focus ring on buttons and interactive surfaces. Unset, the
+ring is the accent mixed 70% with white; set it to the accent itself when that mix is under 3:1
+on your light surfaces (WCAG 1.4.11).
+
 `--lg-btn-radius` sets the radius of buttons at every size and density. Unset, a button keeps
 `--lg-radius-sm` (10px), and a compact one 0.625rem (0.5rem with `size="sm"`). Set it to
 `9999px` for capsules everywhere; `glass-pill` (the `pill` option) still rounds one button
@@ -294,6 +298,10 @@ import { glassButtonClasses } from '@sofyan/glass/react';
   New invoice
 </Link>;
 ```
+
+It is also exported, with its types, from `@sofyan/glass/core`, which imports no framework:
+use that entry in a Vue or plain-DOM app, or in a React app that needs only the classes, so
+the components stay out of the bundle.
 
 ### `GlassSheet`
 

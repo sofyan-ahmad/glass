@@ -259,10 +259,22 @@
     transition-duration: var(--lg-duration-fast);
   }
 
+  /* The focus ring. --lg-ring sets its colour: an app whose accent, lightened, is under 3:1
+     on its light surfaces (WCAG 1.4.11) sets it to the accent itself. Without color-mix() the
+     ring is the plain accent: a var() declaration that fails when computed would leave no
+     ring at all, so the mix is added only where it is supported. */
   :is(.glass-interactive, .glass-btn):focus-visible {
-    outline: 2px solid
-      color-mix(in srgb, var(--lg-accent, var(--color-primary, #0a84ff)) 70%, white);
+    outline: 2px solid var(--lg-ring, var(--lg-accent, var(--color-primary, #0a84ff)));
     outline-offset: 2px;
+  }
+
+  @supports (color: color-mix(in srgb, red, red)) {
+    :is(.glass-interactive, .glass-btn):focus-visible {
+      outline-color: var(
+        --lg-ring,
+        color-mix(in srgb, var(--lg-accent, var(--color-primary, #0a84ff)) 70%, white)
+      );
+    }
   }
 
   /* Cards that float up on hover. */
