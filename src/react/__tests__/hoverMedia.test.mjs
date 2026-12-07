@@ -78,3 +78,22 @@ describe('reduced motion', () => {
     ]);
   });
 });
+
+describe('disabled', () => {
+  // A hover fill on a disabled button would say it still takes the press. Checked on the
+  // source and on buttons.css, which rewrites the selector.
+  it.each([
+    ['src/glass.css', glassCss],
+    ['buttons.css', buttonsCss(glassCss)],
+  ])('gives a disabled button no hover fill, at no extra specificity, in %s', (_, css) => {
+    const fills = [];
+    postcss.parse(css).walkDecls('background-color', (decl) => {
+      if (decl.value === 'var(--lg-fill-hover)') fills.push(...decl.parent.selectors);
+    });
+
+    expect(fills.length).toBeGreaterThan(0);
+    for (const selector of fills) {
+      expect(selector).toContain(":where(:not(:disabled, [aria-disabled='true'])):hover");
+    }
+  });
+});

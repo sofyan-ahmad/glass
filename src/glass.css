@@ -249,7 +249,9 @@
      the next tap somewhere else. Each wrapper stays where the rule was, so the cascade is the
      same on a device that can hover; :active and :focus-visible stay outside. */
   @media (hover: hover) {
-    :is(.glass-interactive, .glass-btn):hover {
+    /* Not when disabled: a hover fill would say it still takes the press. :where() adds no
+       specificity, so every variant hover rule wins as before. */
+    :is(.glass-interactive, .glass-btn):where(:not(:disabled, [aria-disabled='true'])):hover {
       background-color: var(--lg-fill-hover);
     }
   }
