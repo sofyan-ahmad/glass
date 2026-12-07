@@ -19,6 +19,7 @@ const FLAT = [
   '.glass-ghost-inverse',
   '.glass-dashed',
   '.glass-inverse',
+  '.glass-link',
 ];
 const CLEAR_AT_REST = [
   '.glass-ghost',
@@ -27,7 +28,10 @@ const CLEAR_AT_REST = [
   '.glass-ghost-success',
   '.glass-ghost-inverse',
   '.glass-dashed',
+  '.glass-link',
 ];
+const HOVER_MEDIA = '@media (hover: hover)';
+const NO_COLOR_MIX = '@supports not (color: color-mix(in srgb, red, red))';
 
 const read = (file) => postcss.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 const glassCss = read('../../glass.css');
@@ -115,6 +119,80 @@ describe('flat buttons', () => {
     expect(selectorsSetting(glassCss, forced, { 'border-color': 'ButtonText' })).toEqual([
       ['.glass-dashed'],
     ]);
+  });
+});
+
+describe('the link button', () => {
+  /** The `color` of the last rule under `at` that lists `selector`. */
+  function colourOf(selector, at = '') {
+    let found;
+    glassCss.walkRules((rule) => {
+      if (context(rule) !== at || !rule.selectors.includes(selector)) return;
+      rule.walkDecls('color', (decl) => {
+        found = decl.value;
+      });
+    });
+    return found;
+  }
+
+  it('has no inline padding, as specific as each size and density rule and after them all', () => {
+    const padded = [];
+    glassCss.walkRules((rule) => {
+      if (context(rule) !== '') return;
+      if (!rule.selectors.some((selector) => /^\.glass-(btn|link)/.test(selector))) return;
+      rule.walkDecls(/^padding/, () => {
+        padded.push(rule.selector);
+      });
+    });
+
+    expect(padded).toEqual([
+      '.glass-btn',
+      '.glass-btn-sm',
+      '.glass-btn-lg',
+      '.glass-btn-compact',
+      '.glass-btn-compact:where(.glass-btn-sm)',
+      '.glass-btn-compact:where(.glass-btn-lg)',
+      '.glass-link',
+    ]);
+    expect(selectorsSetting(glassCss, '', { 'padding-inline': '0' })).toEqual([['.glass-link']]);
+  });
+
+  it('keeps the fill clear on hover', () => {
+    expect(selectorsSetting(glassCss, '', { '--lg-fill-hover': 'transparent' })).toEqual([
+      ['.glass-link'],
+    ]);
+  });
+
+  it('takes the accent text of ghost-accent, with and without color-mix()', () => {
+    const rest = colourOf('.glass-link');
+    const fallback = colourOf('.glass-link', NO_COLOR_MIX);
+
+    expect(rest).toMatch(/^var\(\s*--lg-accent-text,/);
+    expect(rest).toBe(colourOf('.glass-ghost-accent'));
+    expect(fallback).toBe('var(--lg-accent-text, rgb(var(--lg-c-ink)))');
+    expect(fallback).toBe(colourOf('.glass-ghost-accent', NO_COLOR_MIX));
+  });
+
+  it('is underlined only on hover, on a device that can hover, and not when disabled', () => {
+    const underline = { 'text-decoration': 'underline' };
+
+    expect(selectorsSetting(glassCss, '', underline)).toEqual([]);
+    expect(
+      selectorsSetting(glassCss, HOVER_MEDIA, {
+        ...underline,
+        'text-underline-offset': '0.15em',
+      }),
+    ).toEqual([
+      [
+        ".glass-link:is(.glass-interactive, .glass-btn):not(:disabled, [aria-disabled='true']):hover",
+      ],
+    ]);
+  });
+
+  it('takes the system link colour in forced colours', () => {
+    expect(
+      selectorsSetting(glassCss, '@media (forced-colors: active)', { color: 'LinkText' }),
+    ).toEqual([['.glass-link']]);
   });
 });
 

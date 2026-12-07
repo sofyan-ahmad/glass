@@ -84,7 +84,7 @@ come with it (copy the `@theme` block from
 | ------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
 | `glass`                                                                                                | The base material                          |
 | `glass-btn` (+ `glass-btn-sm`, `glass-btn-lg`, `glass-btn-compact`, `glass-btn-reach`, `glass-block`)  | Button, 44px touch target (32px compact)   |
-| `glass-outline`, `glass-outline-danger`, `glass-outline-danger-hover`, `glass-soft`                    | Flat button tones                          |
+| `glass-outline`, `glass-outline-danger`, `glass-outline-danger-hover`, `glass-soft`, `glass-link`      | Flat button tones                          |
 | `glass-ghost` (+ `-accent`, `-danger`, `-success`, `-inverse`), `glass-dashed`, `glass-inverse`        | Flat button tones                          |
 | `glass-menu`, `glass-menu-item`, `glass-menu-separator`                                                | Popover menus                              |
 | `glass-menu-floating`, `glass-menu-label`, `glass-menu-item-danger`                                    | The dropdown menu (use `<GlassMenu>`)      |
@@ -230,12 +230,13 @@ A `<button>` that takes every prop of its element, plus:
 | `ghost-inverse`        | `glass-ghost-inverse`        | A ghost with white text, for a dark stage, a photo or an accent ground                   |
 | `dashed`               | `glass-dashed`               | No fill and a dashed border, for an empty slot or an "add" action; accent on hover       |
 | `inverse`              | `glass-inverse`              | White fill with accent text, for a dark stage or an accent ground                        |
+| `link`                 | `glass-link`                 | Reads as a link, acts as a button: accent text, no inline padding, underline on hover    |
 
 From `outline` down, the variants are flat: no blur, sheen, shadow or specular rim. They
 follow the dark theme, except `ghost-inverse` and `inverse`, which are made for a dark or
 coloured ground in both themes. Every default text colour keeps 4.5:1 or more (WCAG 1.4.3) on
-the paper and on its hover fill. The ghosts and `dashed` are clear, so their text sits on
-whatever is behind them: keep that ground close to the paper. On the light canvas
+the paper and on its hover fill. The ghosts, `dashed` and `link` are clear, so their text sits
+on whatever is behind them: keep that ground close to the paper. On the light canvas
 (`glass-canvas`), `ghost-danger` and `ghost-success` drop to 4.3:1 and 4.2:1 on hover, so put
 them on the paper there. `ghost-inverse` is white text, so its ground must be dark enough for
 4.5:1 (the default accent `#0a84ff` is not: 3.6:1). See [Theming](#theming) for the tokens

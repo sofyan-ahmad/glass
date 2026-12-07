@@ -19,7 +19,8 @@ export type GlassButtonVariant =
   | 'ghost-success'
   | 'ghost-inverse'
   | 'dashed'
-  | 'inverse';
+  | 'inverse'
+  | 'link';
 export type GlassButtonSize = 'sm' | 'md' | 'lg';
 export type GlassButtonDensity = 'comfortable' | 'compact';
 export type GlassButtonTouchTarget = 'grow' | 'reach';
@@ -43,6 +44,7 @@ const VARIANT_CLASS: Record<GlassButtonVariant, string | undefined> = {
   'ghost-inverse': 'glass-ghost-inverse',
   dashed: 'glass-dashed',
   inverse: 'glass-inverse',
+  link: 'glass-link',
 };
 
 const SIZE_CLASS: Record<GlassButtonSize, string | undefined> = {
@@ -64,8 +66,9 @@ const TOUCH_TARGET_CLASS: Record<GlassButtonTouchTarget, string | undefined> = {
 export interface GlassButtonOptions {
   /**
    * The tone. `outline`, `danger-outline`, `outline-danger-hover`, `soft`, the `ghost-*`
-   * variants, `dashed` and `inverse` are flat: no blur, sheen or shadow. `ghost-inverse` and
-   * `inverse` are for a dark stage, a photo or an accent ground.
+   * variants, `dashed`, `inverse` and `link` are flat: no blur, sheen or shadow. `ghost-inverse`
+   * and `inverse` are for a dark stage, a photo or an accent ground. `link` reads as a link but
+   * is a button: accent text with no fill, edge or inline padding, underlined on hover.
    */
   variant?: GlassButtonVariant;
   size?: GlassButtonSize;

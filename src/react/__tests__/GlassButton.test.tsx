@@ -47,6 +47,7 @@ describe('glassButtonClasses', () => {
     ['ghost-inverse', 'glass-ghost-inverse'],
     ['dashed', 'glass-dashed'],
     ['inverse', 'glass-inverse'],
+    ['link', 'glass-link'],
   ] as const)('gives the %s variant the %s tone', (variant, tone) => {
     expect(glassButtonClasses({ variant })).toBe(`glass-btn ${tone}`);
   });
@@ -101,6 +102,7 @@ describe('GlassButton', () => {
     { variant: 'ghost-accent', density: 'compact', touchTarget: 'reach' },
     { variant: 'dashed', size: 'sm', pill: true },
     { variant: 'inverse', touchTarget: 'grow', pill: false },
+    { variant: 'link', size: 'sm', density: 'compact', touchTarget: 'reach' },
   ])('has the classes glassButtonClasses gives for %o', (options) => {
     render(<GlassButton {...options}>Save</GlassButton>);
 

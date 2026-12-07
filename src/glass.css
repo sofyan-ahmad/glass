@@ -21,7 +21,8 @@
  *   - prefers-contrast: more          → solid edges, no sheen
  *   - forced-colors: active           → line tabs mark the selected tab with a border, and
  *                                       outline, soft and inverse buttons get one as their
- *                                       edge; the dashed button's border takes ButtonText
+ *                                       edge; the dashed button's border takes ButtonText,
+ *                                       and the link button's text takes LinkText
  *   - prefers-reduced-motion          → no lift, press, slide or spin animations
  */
 
@@ -1081,7 +1082,9 @@
          success); ghost-inverse is white, for a dark stage, a photo or an accent ground.
        - Dashed: no fill and a dashed border, for an empty slot or an "add" action.
        - Inverse: white with accent text, for a dark stage or an accent ground.
-     Outline, soft and inverse are opaque; ghost and dashed show what is behind them. */
+       - Link: no fill, no edge and no inline padding, in the accent text, underlined on
+         hover: an action that reads as a link but is a button ("Resend code").
+     Outline, soft and inverse are opaque; ghost, dashed and link show what is behind them. */
   .glass-outline,
   .glass-outline-danger,
   .glass-outline-danger-hover,
@@ -1092,7 +1095,8 @@
   .glass-ghost-success,
   .glass-ghost-inverse,
   .glass-dashed,
-  .glass-inverse {
+  .glass-inverse,
+  .glass-link {
     --lg-shadow: 0 0 #0000;
     --lg-surface-sheen: none;
     -webkit-backdrop-filter: none;
@@ -1149,9 +1153,9 @@
     );
   }
 
-  /* Ghosts and dashed: clear at rest, so their text sits on whatever is behind them. Hover
-     lays a tint over it. Text on the paper, then on the hover fill over the paper (WCAG
-     1.4.3), light and dark:
+  /* Ghosts, dashed and link: clear at rest, so their text sits on whatever is behind them.
+     Hover lays a tint over it, except on link. Text on the paper, then on the hover fill over
+     the paper (WCAG 1.4.3), light and dark:
        - ghost, ink at 70% then full ink: 6.2:1 and 14.7:1, dark 8.2:1 and 13.2:1
        - ghost-accent, the soft text: #0a84ff 5.8:1 and 5.2:1, dark 6.6:1 and 6.0:1;
          #6e56cf 7.7:1 and 6.8:1, dark 5.4:1 and 5.0:1
@@ -1159,6 +1163,8 @@
        - ghost-success: #1a7f37 5.1:1 and 4.6:1, dark #30d158 8.4:1 and 7.3:1
        - dashed: the ghost's 6.2:1 (dark 8.2:1) at rest; on hover the soft text on the soft
          fill, as .glass-soft at rest: #0a84ff 5.3:1, dark 6.1:1
+       - link: the soft text, as ghost-accent at rest, and no hover fill: #0a84ff 5.8:1, dark
+         6.6:1; #6e56cf 7.7:1, dark 5.4:1
      ghost-inverse has no paper: its ground is yours, so keep #fff at 4.5:1 on it. #fff has
      16.8:1 on #1d1d1f (10.5:1 on the hover fill), but only 3.6:1 (3.0:1) on the default
      accent #0a84ff, as on .glass-tinted. */
@@ -1167,7 +1173,8 @@
   .glass-ghost-danger,
   .glass-ghost-success,
   .glass-ghost-inverse,
-  .glass-dashed {
+  .glass-dashed,
+  .glass-link {
     --lg-fill: transparent;
     --lg-edge: transparent;
   }
@@ -1190,7 +1197,8 @@
   }
 
   /* The soft text. */
-  .glass-ghost-accent {
+  .glass-ghost-accent,
+  .glass-link {
     color: var(
       --lg-accent-text,
       color-mix(in srgb, var(--lg-accent, var(--color-primary, #0a84ff)) 70%, rgb(var(--lg-c-ink)))
@@ -1248,6 +1256,15 @@
     );
   }
 
+  /* Reads as a link, behaves as a button: no hover fill, and no inline padding at any size or
+     density, so its text lines up with the text around it. It keeps the block padding and
+     min-height of its size, so it stays a button-sized target. As specific as the size and
+     density rules and after them, so it wins. Hover underlines it, below. */
+  .glass-link {
+    --lg-fill-hover: transparent;
+    padding-inline: 0;
+  }
+
   @media (hover: hover) {
     .glass-outline:is(.glass-interactive, .glass-btn):hover {
       --lg-edge: rgb(var(--lg-c-line) / 0.2);
@@ -1273,6 +1290,12 @@
         transparent
       );
     }
+
+    /* Not when disabled: an underline would say it still takes the press. */
+    .glass-link:is(.glass-interactive, .glass-btn):not(:disabled, [aria-disabled='true']):hover {
+      text-decoration: underline;
+      text-underline-offset: 0.15em;
+    }
   }
 
   .glass-outline::before,
@@ -1285,17 +1308,18 @@
   .glass-ghost-success::before,
   .glass-ghost-inverse::before,
   .glass-dashed::before,
-  .glass-inverse::before {
+  .glass-inverse::before,
+  .glass-link::before {
     content: none;
   }
 
   /* Without color-mix() (before Safari 16.2) a value that uses it is invalid, so fills and
      edges would be clear and the soft text would inherit. Instead the hover keeps the paper,
-     and the danger outline and soft get the outline's edge. Soft takes ink text: the accent
-     itself (#0a84ff) is only 3.6:1 on white. The tinted ghosts and dashed get the ghost's
-     grey hover, except ghost-success: #1a7f37 is only 4.4:1 on it, so it keeps no fill. The
-     dashed border keeps its rest colour, and inverse takes #1d1d1f text, never the inherited
-     colour (white on a dark stage). */
+     and the danger outline and soft get the outline's edge. Soft, ghost-accent and link take
+     ink text: the accent itself (#0a84ff) is only 3.6:1 on white. The tinted ghosts and
+     dashed get the ghost's grey hover, except ghost-success: #1a7f37 is only 4.4:1 on it, so
+     it keeps no fill. The dashed border keeps its rest colour, and inverse takes #1d1d1f text,
+     never the inherited colour (white on a dark stage). */
   @supports not (color: color-mix(in srgb, red, red)) {
     .glass-outline,
     .glass-outline-danger,
@@ -1331,7 +1355,8 @@
       --lg-fill-hover: transparent;
     }
 
-    .glass-ghost-accent {
+    .glass-ghost-accent,
+    .glass-link {
       color: var(--lg-accent-text, rgb(var(--lg-c-ink)));
     }
 
@@ -1760,6 +1785,12 @@
 
     .glass-dashed {
       border-color: ButtonText;
+    }
+
+    /* The link has no edge either; its text takes the system link colour, so it still reads
+       as a link. */
+    .glass-link {
+      color: LinkText;
     }
   }
 

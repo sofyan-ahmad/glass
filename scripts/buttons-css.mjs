@@ -33,6 +33,7 @@ export const BUTTON_CLASSES = new Set([
   'glass-ghost-inverse',
   'glass-dashed',
   'glass-inverse',
+  'glass-link',
 ]);
 
 const BUTTON = 'glass-btn';

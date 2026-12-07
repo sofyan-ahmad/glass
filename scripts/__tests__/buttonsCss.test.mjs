@@ -46,6 +46,7 @@ const VARIANTS = [
   'ghost-inverse',
   'dashed',
   'inverse',
+  'link',
 ];
 
 /** A stylesheet in the shape buttonsCss() expects: a header comment first. */
@@ -250,6 +251,30 @@ describe('buttonsCss on src/glass.css', () => {
 
     expect(BUTTON_CLASSES).toEqual(fromGlassButton);
     expect(styled).toEqual(fromGlassButton);
+  });
+
+  it('keeps the link variant, scoped to the button, with its hover underline in hover media', () => {
+    const declarations = (selector) =>
+      rules
+        .filter((rule) => rule.selectors.includes(selector))
+        .flatMap((rule) => rule.nodes.filter((node) => node.type === 'decl'))
+        .map((decl) => `${decl.prop}: ${decl.value}`);
+    const hover = ".glass-link.glass-btn:not(:disabled, [aria-disabled='true']):hover";
+    const hoverRule = rules.find((rule) => rule.selector === hover);
+
+    expect(declarations(':where(.glass-btn).glass-link')).toEqual(
+      expect.arrayContaining(['--lg-fill-hover: transparent', 'padding-inline: 0']),
+    );
+    expect(declarations(':where(.glass-btn).glass-link::before')).toEqual(['content: none']);
+    expect(hoverRule.parent).toMatchObject({
+      type: 'atrule',
+      name: 'media',
+      params: '(hover: hover)',
+    });
+    expect(declarations(hover)).toEqual([
+      'text-decoration: underline',
+      'text-underline-offset: 0.15em',
+    ]);
   });
 
   it('keeps every :root token rule of glass.css', () => {
