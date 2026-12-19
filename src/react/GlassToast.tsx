@@ -18,13 +18,16 @@ export type GlassToastId = number | string;
 export interface GlassToastOptions {
   /**
    * `success` is green and otherwise like `neutral`. `danger` is announced at once
-   * (role="alert") and stays until dismissed.
+   * (role="alert") and stays until dismissed, unless <GlassToasts> has a `dangerDuration`.
    */
   tone?: GlassToastTone;
   /**
    * How long a neutral or success toast stays (ms). Default 5000, or `Infinity` for a busy
-   * one. `Infinity` or 0 keeps it until it is dismissed. Ignored for `danger`, which always
-   * stays.
+   * one. `Infinity` or 0 keeps it until it is dismissed.
+   *
+   * Ignored for `danger`, which stays, unless <GlassToasts> has a `dangerDuration`: then it
+   * is how long this danger toast stays instead (5000 at least), so `Infinity` keeps an error
+   * nobody may miss.
    */
   duration?: number;
   /**
@@ -44,6 +47,20 @@ export interface GlassToastsProps {
   dismissLabel?: string;
   /** Where the stack sits. Default `top`. */
   position?: 'top' | 'bottom';
+  /**
+   * Lets danger toasts leave by themselves after this long (ms, 5000 at least), unless a
+   * toast has a `duration` of its own. Leave it out (the default; `Infinity` or 0 is the
+   * same) and they stay until dismissed.
+   *
+   * Opting in departs from the ARIA Authoring Practices alert pattern ("avoid designing
+   * alerts that disappear automatically"), and an error that is shown nowhere else and cannot
+   * be got again can fail WCAG 2.2.1 (Timing Adjustable). Use it for errors the page also
+   * shows, or that come back when the person tries again; give any other error
+   * `duration: Infinity`. What softens it: the toast keeps its dismiss button, its clock
+   * stops while the pointer is on it or focus is inside it, a touch on it keeps it until
+   * dismissed, and no clock runs while the page is hidden or its window is not in front.
+   */
+  dangerDuration?: number;
   className?: string;
 }
 
@@ -54,12 +71,15 @@ interface ToastRecord {
   message: ReactNode;
   tone: GlassToastTone;
   busy: boolean;
-  duration: number;
+  /** The `duration` the caller gave, if any (see `stayFor`). */
+  duration: number | undefined;
 }
 
 /** Toasts on screen at once. A fourth pushes one out (see `trim`). */
 const MAX_TOASTS = 3;
 const DEFAULT_DURATION_MS = 5000;
+/** An error that leaves by itself stays at least this long: time to notice it and read it. */
+const MIN_DANGER_DURATION_MS = 5000;
 /** setTimeout fires at once for anything longer (it overflows a 32-bit int). */
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
@@ -112,11 +132,7 @@ function newId(): number {
  * starts over from the new duration. A new tone can move it to the other live region.
  */
 function showToast(message: ReactNode, options: GlassToastOptions = {}): GlassToastId {
-  const {
-    tone = 'neutral',
-    busy = false,
-    duration = busy ? Infinity : DEFAULT_DURATION_MS,
-  } = options;
+  const { tone = 'neutral', busy = false, duration } = options;
   const id = options.id ?? newId();
   const record: ToastRecord = { id, key: nextKey++, message, tone, busy, duration };
   const at = toasts.findIndex((t) => t.id === id);
@@ -142,7 +158,10 @@ export const toast = Object.assign(showToast, {
   /** A green toast that leaves by itself, like a neutral one. */
   success: (message: ReactNode, options?: GlassToastOptions): GlassToastId =>
     showToast(message, { ...options, tone: 'success' }),
-  /** A `danger` toast: announced at once, and it stays until dismissed. */
+  /**
+   * A `danger` toast: announced at once, and it stays until dismissed (or for the
+   * `dangerDuration` of <GlassToasts>).
+   */
   error: (message: ReactNode, options?: GlassToastOptions): GlassToastId =>
     showToast(message, { ...options, tone: 'danger' }),
   /** A busy toast, with a spinner. Give it an `id` to replace it with the outcome later. */
@@ -162,29 +181,89 @@ function remove(record: ToastRecord): void {
   emit();
 }
 
-/** Whether a toast leaves by itself. Danger never does: APG, "avoid alerts that disappear". */
-const leavesByItself = ({ tone, duration }: ToastRecord) =>
-  tone !== 'danger' && Number.isFinite(duration) && duration > 0;
+/** Whether this many ms is a time after which a toast leaves by itself. */
+const leaves = (ms: number | undefined): ms is number =>
+  ms !== undefined && Number.isFinite(ms) && ms > 0;
 
-function Toast({ item, dismissLabel }: { item: ToastRecord; dismissLabel: string }) {
+/**
+ * How long a toast stays (ms). A danger toast stays for good (APG, "avoid alerts that
+ * disappear") unless the app asked for a `dangerDuration`. Its own `duration` then wins, a
+ * busy one still waits for its outcome, and none leaves before MIN_DANGER_DURATION_MS.
+ */
+function stayFor({ tone, busy, duration }: ToastRecord, dangerDuration: number | undefined) {
+  if (tone !== 'danger') return duration ?? (busy ? Infinity : DEFAULT_DURATION_MS);
+  if (!leaves(dangerDuration)) return Infinity;
+  const own = duration ?? (busy ? Infinity : dangerDuration);
+  return leaves(own) ? Math.max(own, MIN_DANGER_DURATION_MS) : Infinity;
+}
+
+/**
+ * Whether the person can see the page and its window is in front. From events, not
+ * document.hasFocus(): a page that never had focus (an embedded one, a test) still counts.
+ */
+function usePageActive(): boolean {
+  const [active, setActive] = useState(true);
+  useEffect(() => {
+    let inFront = true;
+    const update = () => setActive(inFront && document.visibilityState !== 'hidden');
+    const onFocus = () => {
+      inFront = true;
+      update();
+    };
+    const onBlur = () => {
+      inFront = false;
+      update();
+    };
+    update();
+    document.addEventListener('visibilitychange', update);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      document.removeEventListener('visibilitychange', update);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
+  return active;
+}
+
+interface ToastProps {
+  item: ToastRecord;
+  dismissLabel: string;
+  dangerDuration: number | undefined;
+  pageActive: boolean;
+}
+
+function Toast({ item, dismissLabel, dangerDuration, pageActive }: ToastProps) {
   const { tone, busy, message } = item;
-  const timed = leavesByItself(item);
+  const duration = stayFor(item, dangerDuration);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  // Time left on the clock, so a pause resumes where it stopped rather than starting over.
-  const remaining = useRef(item.duration);
-  // Paused while read or used (WCAG 2.2.1): the pointer is on it, or focus is inside it.
+  // A finger has no hover to stop the clock with: a touch on an error keeps it instead.
+  const [kept, setKept] = useState(false);
+  const timed = leaves(duration) && !kept;
+  // Time used up on the clock, so a pause resumes where it stopped rather than starting over.
+  const elapsed = useRef(0);
+  // Stopped while read or used: the pointer is on it, or focus is inside it. This helps with
+  // WCAG 2.2.1; it is not one of the ways that criterion lists to meet it.
   const paused = hovered || focused;
 
   useEffect(() => {
-    if (!timed || paused) return;
+    if (!timed) return;
+    if (!pageActive) {
+      // Nobody is looking. Back on the page, the toast gets its whole time again.
+      elapsed.current = 0;
+      return;
+    }
+    if (paused) return;
     const started = Date.now();
-    const timer = setTimeout(() => remove(item), Math.min(remaining.current, MAX_TIMEOUT_MS));
+    const left = Math.max(duration - elapsed.current, 0);
+    const timer = setTimeout(() => remove(item), Math.min(left, MAX_TIMEOUT_MS));
     return () => {
       clearTimeout(timer);
-      remaining.current -= Date.now() - started;
+      elapsed.current += Date.now() - started;
     };
-  }, [item, timed, paused]);
+  }, [item, timed, paused, pageActive, duration]);
 
   const onBlur = (e: FocusEvent<HTMLDivElement>) => {
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
@@ -199,14 +278,18 @@ function Toast({ item, dismissLabel }: { item: ToastRecord; dismissLabel: string
       )}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'touch' && tone === 'danger') setKept(true);
+      }}
       onFocus={() => setFocused(true)}
       onBlur={onBlur}
     >
       {/* No aria-busy: assistive tech may hold back what a busy region says. */}
       {busy && <span className="glass-toast-spinner" aria-hidden="true" />}
       <div className="glass-toast-message">{message}</div>
-      {/* A toast that stays needs a way to go. One that leaves by itself needs none. */}
-      {!timed && (
+      {/* A toast that stays needs a way to go. One that leaves by itself needs none, except
+          an error: its button is also what focus rests on to stop the clock. */}
+      {(!timed || tone === 'danger') && (
         <button
           type="button"
           className="glass-toast-dismiss"
@@ -231,20 +314,30 @@ function Toast({ item, dismissLabel }: { item: ToastRecord; dismissLabel: string
  *
  * Toasts never take focus. Neutral and success ones leave after `duration`, pausing while
  * hovered or focused; busy ones stay until replaced or dismissed, danger ones until
- * dismissed. Rendered into <body> after mount, so the server render and hydration match.
+ * dismissed (or for `dangerDuration`, when the app asks for one). No clock runs while the
+ * page is hidden or its window is not in front; back on the page, each toast gets its whole
+ * time again. Rendered into <body> after mount, so the server render and hydration match.
  */
 export function GlassToasts({
   dismissLabel = 'Dismiss',
   position = 'top',
+  dangerDuration,
   className,
 }: GlassToastsProps) {
   const items = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [mounted, setMounted] = useState(false);
+  const pageActive = usePageActive();
   useEffect(() => setMounted(true), []);
   if (!mounted) return null;
 
   const renderToast = (item: ToastRecord) => (
-    <Toast key={item.key} item={item} dismissLabel={dismissLabel} />
+    <Toast
+      key={item.key}
+      item={item}
+      dismissLabel={dismissLabel}
+      dangerDuration={dangerDuration}
+      pageActive={pageActive}
+    />
   );
   return createPortal(
     <div className={cx('glass-toasts', position === 'bottom' && 'glass-toasts-bottom', className)}>

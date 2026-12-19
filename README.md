@@ -550,7 +550,23 @@ try {
   one, with a dismiss button). The clock stops while the pointer is on the toast or focus
   is inside it.
 - `danger` toasts (`toast.error`) are read at once (`role="alert"`) and stay until
-  dismissed, whatever their `duration`: alerts that vanish by themselves are easy to miss.
+  dismissed, whatever their `duration`: alerts that vanish by themselves are easy to miss
+  (the ARIA Authoring Practices advise against them).
+- If your product still wants errors to leave by themselves, opt in with
+  `<GlassToasts dangerDuration={8000} />` (`Infinity` or `0` is the same as leaving it out).
+  A danger toast then leaves after that long, and never before 5 seconds. A `duration` on
+  the toast itself wins, so `toast.error(message, { duration: Infinity })` keeps an error
+  nobody may miss. Check the `toast.error` calls you already have: a `duration` on them was
+  ignored until now and starts to count when you opt in.
+  - This departs from the APG alert pattern, and an error that is shown nowhere else and
+    cannot be got again can fail WCAG 2.2.1 (Timing Adjustable). Use it for errors the page
+    also shows (a field error, a banner) or that come back when the person tries again, and
+    give every other error `duration: Infinity`.
+  - What softens it: the toast keeps its dismiss button, its clock stops while the pointer
+    is on it or focus is inside it, and a touch on it keeps it until dismissed. The hover and
+    focus pause helps mouse and keyboard users only.
+- No toast's clock runs while the page is hidden or its window is not in front (another tab,
+  another app). Back on the page, each toast gets its whole time again.
 - `toast.loading` (or `busy: true`) shows a spinner before the message, is read politely,
   and stays, with a dismiss button, until it is replaced or dismissed. Give it a `duration`
   to let it leave by itself.
