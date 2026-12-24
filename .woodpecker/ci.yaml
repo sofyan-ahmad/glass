@@ -1,0 +1,61 @@
+# CI: the checks a pull request and main must pass.
+#
+# Runs on Woodpecker with the `local` backend: each step is a shell command on
+# the agent, not a container (`image: bash` names the shell). There is no
+# isolation, and this repository is public, so the Woodpecker project must keep
+# "Require approval for" on forked repositories: read a fork's changes, this
+# file, package.json and the lockfile included, before you approve its run.
+#
+# Do not add secrets here: a pull request can change the commands.
+#
+# Corepack provides the pnpm version pinned in package.json ("packageManager").
+# Each step is its own shell, so each one puts it on PATH again.
+
+when:
+  - event: [pull_request, manual]
+  - event: push
+    branch: main
+
+steps:
+  - name: install
+    image: bash
+    depends_on: []
+    environment:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+    commands:
+      - mkdir -p "$HOME/.ci-bin" && corepack enable --install-directory "$HOME/.ci-bin"
+      - export PATH="$HOME/.ci-bin:$PATH"
+      - node --version && pnpm --version
+      - pnpm install --frozen-lockfile
+
+  - name: format
+    image: bash
+    depends_on: [install]
+    commands:
+      - export PATH="$HOME/.ci-bin:$PATH"
+      - pnpm format:check
+
+  - name: typecheck
+    image: bash
+    depends_on: [install]
+    commands:
+      - export PATH="$HOME/.ci-bin:$PATH"
+      - pnpm typecheck
+
+  # Vitest starts about one worker per core of the host, which can be more than
+  # the agent has memory for.
+  - name: test
+    image: bash
+    depends_on: [install]
+    commands:
+      - export PATH="$HOME/.ci-bin:$PATH"
+      - pnpm exec vitest run --maxWorkers=4
+
+  # After the others: the build writes files that the format check and the
+  # tests could pick up half-written.
+  - name: build
+    image: bash
+    depends_on: [format, typecheck, test]
+    commands:
+      - export PATH="$HOME/.ci-bin:$PATH"
+      - pnpm build
