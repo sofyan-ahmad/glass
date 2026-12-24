@@ -1,9 +1,11 @@
 # @sofyan/glass
 
 Liquid Glass for the web: a translucent material (CSS), React components, and a native
-`<dialog>` sheet that closes with a swipe down on phones and tablets. Toasts, a confirm
-dialog, tabs, a dropdown menu and labelled form fields come with it, so apps don't each keep
-their own.
+`<dialog>` sheet that closes with a swipe down on phones and tablets. A lens that bends the
+page behind it, form controls, menus, popovers, toasts, dialogs, tabs and a command palette
+come with it, so apps don't each keep their own.
+
+Try every component, and tune the theme, in the [playground](#playground).
 
 - **CSS first.** Plain CSS in cascade layers. Works with Tailwind v4 (its utilities always
   win) and without Tailwind. An unlayered build is there too, for apps whose own CSS is
@@ -15,6 +17,9 @@ their own.
   button does not keep its hover fill on a touch screen.
 - **Safari first.** No effect depends on Chromium-only features; refraction is an opt-in
   extra that only Chromium draws.
+- **Server Components.** `@sofyan/glass/react` is marked `'use client'`, so a Next.js server
+  component can render it directly. `@sofyan/glass/core` is not, so `glassButtonClasses` from
+  there runs on the server too.
 
 ## Install
 
@@ -44,19 +49,30 @@ Optional dark theme, after either of the above (see [Dark mode](#dark-mode)):
 @import '@sofyan/glass/dark.css';
 ```
 
+The lens, the light and the controls (switch, checkbox, radio, segmented control, slider,
+tooltip, popover, progress, spinner, skeleton, accordion, tab bar, command palette) have a
+file of their own, so an app without them does not load it. Import it after `glass.css` or
+`tailwind.css`:
+
+```css
+@import '@sofyan/glass/controls.css'; /* or controls.unlayered.css */
+```
+
 Unlayered, when your app's own CSS is unlayered, or when it must support browsers without
 cascade layers (before Safari 15.4, Chrome 99, Firefox 97), which drop layered CSS
 entirely. The dark theme is optional here too:
 
 ```css
 @import '@sofyan/glass/glass.unlayered.css';
+@import '@sofyan/glass/controls.unlayered.css'; /* optional */
 @import '@sofyan/glass/dark.unlayered.css';
 ```
 
 They hold the same rules in the same order, without the layers, so normal specificity and
 source order decide: Tailwind utilities no longer win automatically. Load them before your
-own CSS. There is no unlayered `tailwind.css`, since it only makes sense with layered
-Tailwind; see [Using it in each kind of app](#using-it-in-each-kind-of-app) for the `lg-*`
+own CSS. One part is left out: the small reset (no native border, the page's font) that
+`glass.css` gives buttons and fields on a page without Tailwind. There is no unlayered `tailwind.css`, since it
+only makes sense with layered Tailwind; see [Using it in each kind of app](#using-it-in-each-kind-of-app) for the `lg-*`
 colours.
 
 The button only, when your app already has classes of its own named `.glass`, `.glass-thick`,
@@ -132,9 +148,13 @@ keep that if you change them.
 
 `--lg-btn-weight` sets the font weight of buttons (default 600), say 500 for a dashboard.
 
-`--lg-ring` sets the colour of the focus ring on buttons and interactive surfaces. Unset, the
-ring is the accent mixed 70% with white; set it to the accent itself when that mix is under 3:1
-on your light surfaces (WCAG 1.4.11).
+`--lg-ring` sets the colour of the focus ring on buttons, controls and interactive surfaces.
+Unset, the ring is the accent itself, 3.6:1 on white for the default blue; set it to another
+colour when your accent is under 3:1 on your surfaces (WCAG 1.4.11).
+
+With no accent set, the solid accent fill (`glass-tinted`, `variant="primary"`) is `#0071e3`, so
+its white text has 4.7:1; on the `#0a84ff` of the other accents it would have only 3.6:1. An
+accent of your own fills as it is, so give it 4.5:1 against white.
 
 `--lg-btn-radius` sets the radius of buttons at every size and density. Unset, a button keeps
 `--lg-radius-sm` (10px), and a compact one 0.625rem (0.5rem with `size="sm"`). Set it to
@@ -517,6 +537,149 @@ dialog.my-sheet[data-dragging] {
   a finger. `.glass-dialog` sets none; only its grabber, which has nothing to scroll, has
   `touch-action: none`.
 
+### Lens and light
+
+`<GlassLens>` is a piece of clear glass whose edge bends the page behind it. The filter is
+computed for the element's own size and corners by Snell's law, and again when its size changes.
+
+```tsx
+import { GlassLens, GlassLight } from '@sofyan/glass/react';
+
+<GlassLight />; // once, near the root: lights up every `lit` surface near the pointer
+
+<GlassLens lit shape="pill" bezel={22} depth={26} ior={1.5}>
+  0.5×
+</GlassLens>;
+```
+
+- `bezel` is the width of the curved edge and `depth` the height of the glass, both in px;
+  `ior` is the refractive index (1 is air, 1.5 window glass).
+- The filter holds its map as a `data:` image: with a Content Security Policy, allow `data:` in
+  `img-src`.
+- **Only Chromium refracts**, and only on https or localhost. Everywhere else the lens is clear,
+  lightly blurred glass: a design must hold without the bend.
+- Use it for a few small surfaces over rich content (a photo, a map, a video). What is under it
+  stays visible, so check the contrast of any text on it. With reduced transparency it turns
+  into the plain, near-opaque glass.
+- `lit` is an option of `<Glass>` too. The light follows a mouse only, and never with reduced
+  motion.
+- `useGlassLens(ref, options, corners)` does the same for an element of your own with the class
+  `glass-lens`. Pass another `corners` string when its radius changes and its size does not. Without React: `attachGlassLens(element, options)` and `attachGlassLight()` from
+  `@sofyan/glass/core`; each returns a function that undoes it.
+
+### Switch, checkbox, radio, slider
+
+Native inputs that draw themselves: they take the props of an `<input>`, work controlled or
+not, submit with a form, and work as plain HTML with the classes `glass-switch`,
+`glass-checkbox` and `glass-radio`. The whole row is the 44px target.
+
+```tsx
+<GlassSwitch label="Door sales" hint="Sell at the entrance" position="end" defaultChecked />
+<GlassCheckbox label="I agree" checked={ok} onChange={…} error={…} indeterminate={some} />
+
+<GlassRadioGroup label="Seating" value={seat} onChange={setSeat} orientation="horizontal">
+  <GlassRadio value="stalls" label="Stalls" />
+  <GlassRadio value="balcony" label="Balcony" hint="Stairs only" />
+</GlassRadioGroup>
+
+<GlassSlider label="Price" min={10} max={90} step={5} defaultValue={45}
+  showValue formatValue={(n) => `€${n}`} />
+```
+
+A switch takes effect at once; for a choice that is sent later with a form, use a checkbox.
+`formatValue` is what the slider shows and what a screen reader says.
+
+### `GlassSegmented`
+
+Two to five short options with a thumb that slides to the chosen one. It sets a value; to
+switch between panels, use [`GlassTabs`](#glasstabs).
+
+```tsx
+<GlassSegmented
+  label="Range"
+  options={[
+    { value: 'day', label: 'Day' },
+    { value: 'week', label: 'Week', icon: <WeekIcon /> },
+  ]}
+  value={range}
+  onChange={setRange} // typed: 'day' | 'week'
+  fill // as wide as the container; `iconOnly` keeps the labels for screen readers
+/>
+```
+
+### `GlassTooltip` and `GlassPopover`
+
+```tsx
+<GlassTooltip content="Copy the link">
+  <GlassButton aria-label="Copy"><CopyIcon /></GlassButton>
+</GlassTooltip>
+
+const filter = useGlassPopover();
+<GlassButton {...filter.trigger}>Filter</GlassButton>
+<GlassPopover {...filter.popover} align="start">
+  … <GlassButton onClick={filter.close}>Show</GlassButton>
+</GlassPopover>
+```
+
+- The tooltip takes one focusable element. It shows on hover and at once on keyboard focus,
+  hides on Esc, and holds while the pointer is on it (WCAG 1.4.13). A touch screen never shows
+  it, so put nothing in it that people need. It describes the element and does not name it: an
+  icon button still needs its `aria-label`.
+- The popover is a non-modal dialog. Focus moves in and returns to the trigger; Esc, a press
+  outside, or Tab past its end closes it. It follows its trigger while the page scrolls.
+- Both render into `<body>`, or into the open `<dialog>` around them: put the theme class on
+  `<html>`.
+
+### `GlassCommand`
+
+A command palette: a modal `<dialog>` with a combobox and its list.
+
+```tsx
+const [open, setOpen] = useState(false);
+useGlassCommandKey(() => setOpen((was) => !was)); // Cmd+K or Ctrl+K
+
+<GlassCommand
+  open={open}
+  onClose={() => setOpen(false)}
+  placeholder="Find a page or an action"
+  items={[
+    { id: 'new', label: 'New ticket', group: 'Tickets', shortcut: '⌘N', onSelect: create },
+    { id: 'dark', label: 'Dark theme', group: 'View', keywords: ['night'], onSelect: goDark },
+  ]}
+/>;
+```
+
+The search ignores case and accents, and takes the letters of a label in order ("ntk" finds
+"New ticket"). The palette closes before `onSelect` runs, so a command can open a dialog.
+Translate `label`, `emptyLabel`, `countLabel` and `closeLabel`.
+
+### Progress, spinner, skeleton
+
+```tsx
+<GlassProgress label="Uploading" value={40} showValue />  {/* no value: it only says "busy" */}
+<GlassSpinner label="Loading seats" />  {/* no label: decoration only */}
+<GlassSkeleton lines={3} />
+```
+
+### `GlassAccordion` and `GlassTabBar`
+
+```tsx
+<GlassAccordion type="single" className="glass">
+  <GlassAccordionItem title="Can I bring a bag?">…</GlassAccordionItem>
+</GlassAccordion>
+
+<GlassTabBar label="Main" floating>
+  <GlassTabBarItem as={Link} to="/" label="Home" icon={<HomeIcon />} active />
+  <GlassTabBarItem as={Link} to="/alerts" label="Alerts" icon={<BellIcon />}
+    badge={3} badgeLabel="3 unread" />
+</GlassTabBar>
+```
+
+The accordion is native `<details>`, so find-in-page opens the item that holds the match;
+`single` uses their shared `name` (Chrome 120, Safari 17.2, Firefox 130; before that, several
+can stay open). The tab bar is the main navigation of an app, not a set of tabs: `floating` pins
+it to the bottom of the screen, so leave about 88px free under the page.
+
 ### Toasts
 
 Mount `<GlassToasts />` once near the root, then call `toast()` from anywhere:
@@ -815,6 +978,20 @@ Without React, use the [classes](#classes) in your templates:
 ```
 
 The swipe down to close comes from `@sofyan/glass/core`; see [Without React](#without-react).
+
+## Playground
+
+A page with every component, a lens to drag over an eye chart, and a theme tuner that gives you
+the CSS to copy. It runs on the sources in `src/`:
+
+```sh
+pnpm site          # development server
+pnpm site:build    # static files in site-dist/
+pnpm test:browser  # the same page in Chromium, Firefox and WebKit, with axe
+```
+
+`test:browser` needs the browsers once (`pnpm exec playwright install`); `BROWSERS=chromium`
+limits it to one.
 
 ## Develop
 

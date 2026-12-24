@@ -2,7 +2,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -13,6 +12,7 @@ import { cx } from './cx';
 import { canShowModal, closeDialog, openDialog } from './dialog';
 import { GlassButton, type GlassButtonVariant } from './GlassButton';
 import { renders } from './node';
+import { useIsomorphicLayoutEffect } from './refs';
 
 export type GlassConfirmTone = 'neutral' | 'danger' | 'success';
 
@@ -61,11 +61,6 @@ export interface GlassConfirmHook {
   /** Render it once, anywhere in the component. */
   dialog: ReactNode;
 }
-
-// A layout effect opens the dialog before the browser paints, so its content never shows in
-// a closed dialog for a frame. On the server, where layout effects never run, a plain effect
-// avoids React 18's warning about them.
-const useIsomorphicLayoutEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
 /**
  * A confirmation on a native <dialog> (APG alertdialog): the page goes inert, focus stays

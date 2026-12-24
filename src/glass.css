@@ -22,7 +22,9 @@
  *   - forced-colors: active           → line tabs mark the selected tab with a border, and
  *                                       outline, soft and inverse buttons get one as their
  *                                       edge; the dashed button's border takes ButtonText,
- *                                       and the link button's text takes LinkText
+ *                                       and the link button's text takes LinkText; fields,
+ *                                       panels and the selected pill tab get a border, and
+ *                                       focused fields and menu items an outline
  *   - prefers-reduced-motion          → no lift, press, slide or spin animations
  */
 
@@ -35,7 +37,10 @@
        it would ignore --color-* or --lg-c-* overrides set lower down (e.g. on a `.dark`
        wrapper). Each use site falls back to the default below instead. Set any of them,
        on :root or on an element, to override it.
-         --lg-accent           default var(--color-primary, #0a84ff)
+         --lg-accent           default var(--color-primary, #0a84ff). With no accent set, the
+                               solid .glass-tinted fill is #0071e3 instead: white text on it is
+                               4.7:1, on #0a84ff only 3.6:1 (WCAG 1.4.3)
+         --lg-ring             default --lg-accent, the focus ring
          --lg-accent-strong    default var(--color-primary-dark, #0060df)
          --lg-accent-text      default --lg-accent mixed 70%
                                into --lg-c-ink: the text of .glass-soft. Optional; set it to
@@ -179,6 +184,24 @@
   }
 }
 
+/* ── Reset ────────────────────────────────────────────────────────────── */
+/* What Tailwind's preflight does for these elements, for a page without it: a native button or
+   field has a 2px border and a font of its own. :where(), so any class of yours wins. In a
+   layer of its own name, which the unlayered build leaves out: there the reset would beat every
+   layered utility (border, font-mono, underline). */
+@layer base.reset {
+  :where(.glass-btn, .glass-input) {
+    box-sizing: border-box;
+    border: 0;
+    font-family: inherit;
+  }
+
+  /* An <a> styled as a button. */
+  :where(.glass-btn) {
+    text-decoration: none;
+  }
+}
+
 @layer components {
   /* ── Base material ──────────────────────────────────────────────────── */
   /* Every class in this list is a glass surface; the composites below add to it. */
@@ -261,22 +284,12 @@
     transition-duration: var(--lg-duration-fast);
   }
 
-  /* The focus ring. --lg-ring sets its colour: an app whose accent, lightened, is under 3:1
-     on its light surfaces (WCAG 1.4.11) sets it to the accent itself. Without color-mix() the
-     ring is the plain accent: a var() declaration that fails when computed would leave no
-     ring at all, so the mix is added only where it is supported. */
+  /* The focus ring: the accent itself, 3.6:1 on the light paper and 4.6:1 on the dark one
+     (WCAG 1.4.11 asks for 3:1). A lightened accent is only 2.4:1 on white. --lg-ring sets
+     another colour, for an accent that is under 3:1 on your surfaces. */
   :is(.glass-interactive, .glass-btn):focus-visible {
     outline: 2px solid var(--lg-ring, var(--lg-accent, var(--color-primary, #0a84ff)));
     outline-offset: 2px;
-  }
-
-  @supports (color: color-mix(in srgb, red, red)) {
-    :is(.glass-interactive, .glass-btn):focus-visible {
-      outline-color: var(
-        --lg-ring,
-        color-mix(in srgb, var(--lg-accent, var(--color-primary, #0a84ff)) 70%, white)
-      );
-    }
   }
 
   /* Cards that float up on hover. */
@@ -414,7 +427,7 @@
     gap: 0.75rem;
     padding: 0.625rem 0.875rem;
     border-radius: 0.75rem;
-    text-align: left;
+    text-align: start;
     font-size: 0.875rem;
     line-height: 1.25rem;
     font-weight: 500;
@@ -570,13 +583,22 @@
     color: rgb(var(--lg-c-ink-2));
   }
 
+  /* The first box-shadow is for engines without color-mix(). */
   .glass-input:focus {
     outline: none;
     background-color: rgb(var(--lg-c-paper) / 0.85);
-    box-shadow:
-      inset 0 0 0 1.5px
-        color-mix(in srgb, var(--lg-accent, var(--color-primary, #0a84ff)) 70%, transparent),
-      0 0 0 4px color-mix(in srgb, var(--lg-accent, var(--color-primary, #0a84ff)) 16%, transparent);
+    box-shadow: inset 0 0 0 2px var(--lg-accent, var(--color-primary, #0a84ff));
+  }
+
+  /* On its own, where it is supported: a var() declaration that fails when computed would
+     leave no focus ring at all. */
+  @supports (color: color-mix(in srgb, red, red)) {
+    .glass-input:focus {
+      box-shadow:
+        inset 0 0 0 1.5px var(--lg-accent, var(--color-primary, #0a84ff)),
+        0 0 0 4px
+          color-mix(in srgb, var(--lg-accent, var(--color-primary, #0a84ff)) 16%, transparent);
+    }
   }
 
   /* Invalid (aria-invalid, which the field components set once there is an error): a danger
@@ -585,12 +607,16 @@
     box-shadow: inset 0 0 0 1.5px var(--lg-danger);
   }
 
-  /* The first box-shadow is for engines without color-mix(). */
   .glass-input[aria-invalid='true']:focus {
     box-shadow: inset 0 0 0 2px var(--lg-danger);
-    box-shadow:
-      inset 0 0 0 1.5px var(--lg-danger),
-      0 0 0 4px color-mix(in srgb, var(--lg-danger) 16%, transparent);
+  }
+
+  @supports (color: color-mix(in srgb, red, red)) {
+    .glass-input[aria-invalid='true']:focus {
+      box-shadow:
+        inset 0 0 0 1.5px var(--lg-danger),
+        0 0 0 4px color-mix(in srgb, var(--lg-danger) 16%, transparent);
+    }
   }
 
   textarea.glass-input {
@@ -956,13 +982,16 @@
   }
 
   /* Vertical: the lines run along the inline-start edge. Shadows have no logical form, so
-     right to left flips them. */
+     right to left flips them. By the dir attribute, not :dir(): Lightning CSS (Vite, Tailwind)
+     rewrites :dir(rtl) to a list of :lang(), which a page with dir="rtl" alone never matches. */
   .glass-tabs-line[aria-orientation='vertical'] {
     border-radius: 0;
     box-shadow: inset 1px 0 0 rgb(var(--lg-c-line) / 0.12);
   }
 
-  .glass-tabs-line[aria-orientation='vertical']:dir(rtl) {
+  .glass-tabs-line[aria-orientation='vertical']:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
     box-shadow: inset -1px 0 0 rgb(var(--lg-c-line) / 0.12);
   }
 
@@ -974,7 +1003,10 @@
     box-shadow: inset 2px 0 0 var(--lg-accent, var(--color-primary, #0a84ff));
   }
 
-  .glass-tabs-line[aria-orientation='vertical'] .glass-tab:where([aria-selected='true']):dir(rtl) {
+  .glass-tabs-line[aria-orientation='vertical']
+    .glass-tab:where([aria-selected='true']):is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
     box-shadow: inset -2px 0 0 var(--lg-accent, var(--color-primary, #0a84ff));
   }
 
@@ -1059,7 +1091,7 @@
   }
 
   .glass-tinted {
-    --lg-fill: var(--lg-accent, var(--color-primary, #0a84ff));
+    --lg-fill: var(--lg-accent, var(--color-primary, #0071e3));
     --lg-fill-hover: var(--lg-accent-strong, var(--color-primary-dark, #0060df));
   }
 
@@ -1181,7 +1213,7 @@
          6.6:1; #6e56cf 7.7:1, dark 5.4:1
      ghost-inverse has no paper: its ground is yours, so keep #fff at 4.5:1 on it. #fff has
      16.8:1 on #1d1d1f (10.5:1 on the hover fill), but only 3.6:1 (3.0:1) on the default
-     accent #0a84ff, as on .glass-tinted. */
+     accent #0a84ff. */
   .glass-ghost,
   .glass-ghost-accent,
   .glass-ghost-danger,
@@ -1805,6 +1837,47 @@
        as a link. */
     .glass-link {
       color: LinkText;
+    }
+
+    /* A filled button's edge is a shadow or its fill. Not the ghosts and the link, which have no
+       edge anywhere, nor the flat ones above, which have theirs. */
+    .glass-btn:where(
+      :not(
+        .glass-outline,
+        .glass-outline-danger,
+        .glass-outline-danger-hover,
+        .glass-soft,
+        .glass-inverse,
+        .glass-dashed,
+        .glass-ghost,
+        .glass-ghost-accent,
+        .glass-ghost-danger,
+        .glass-ghost-success,
+        .glass-ghost-inverse,
+        .glass-link
+      )
+    ) {
+      border: 1px solid ButtonBorder;
+    }
+
+    /* Edges and focus rings drawn with a shadow or a fill are gone too: panels and fields get
+       a real border, and focus a real outline (WCAG 2.4.7). */
+    .glass-input,
+    .glass-menu,
+    .glass-toast,
+    dialog.glass-dialog,
+    dialog.glass-confirm {
+      border: 1px solid CanvasText;
+    }
+
+    .glass-input:focus,
+    .glass-menu-item:focus-visible {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+
+    .glass-tabs:where(:not(.glass-tabs-line)) .glass-tab:where([aria-selected='true']) {
+      border: 2px solid Highlight;
     }
   }
 
