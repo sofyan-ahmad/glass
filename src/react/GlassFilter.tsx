@@ -1,17 +1,9 @@
 import { useEffect } from 'react';
+import { supportsBackdropRefraction } from '../core/lens';
 
-/**
- * True when the browser renders SVG filters inside `backdrop-filter`
- * (currently Chromium only). Safari and Firefox accept the syntax but either
- * ignore it or drop the whole backdrop, so we gate on the engine instead.
- */
-export function supportsBackdropRefraction(): boolean {
-  if (typeof navigator === 'undefined' || typeof CSS === 'undefined') return false;
-  const uaData = (navigator as Navigator & { userAgentData?: { brands?: { brand: string }[] } })
-    .userAgentData;
-  const isChromium = !!uaData?.brands?.some((b) => b.brand === 'Chromium');
-  return isChromium && CSS.supports('backdrop-filter', 'url(#lg-refract)');
-}
+// The check lives in core/lens.ts, framework-free. Re-exported so imports of this file keep
+// working.
+export { supportsBackdropRefraction } from '../core/lens';
 
 /**
  * Mount once near the app root. Provides the `#lg-refract` displacement filter

@@ -41,6 +41,20 @@ export function unlayer(css, { from } = {}) {
   return output;
 }
 
+/**
+ * Takes out each `@layer base.reset` block and the comments over it. A reset only works below
+ * everything else, and without layers nothing is below: it would beat every layered utility.
+ */
+export function dropReset(css) {
+  const root = postcss.parse(css);
+  root.walkAtRules(LAYER, (atRule) => {
+    if (atRule.params.trim() !== 'base.reset') return;
+    while (atRule.prev()?.type === 'comment') atRule.prev().remove();
+    atRule.remove();
+  });
+  return root.toString();
+}
+
 /** Replaces a block at-rule with its children, moved one indent level out. */
 function unwrap(block) {
   const children = [...(block.nodes ?? [])];

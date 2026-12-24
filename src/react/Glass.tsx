@@ -46,6 +46,8 @@ export interface GlassOptions {
   lift?: boolean;
   /** Chromium-only SVG refraction (no-op elsewhere). Needs <GlassFilter /> mounted once. */
   refract?: boolean;
+  /** Brightens near the pointer. Needs controls.css, and <GlassLight /> mounted once. */
+  lit?: boolean;
 }
 
 /** The class list for a glass surface, for elements you can't swap for <Glass>. */
@@ -56,6 +58,7 @@ export function glassClasses({
   interactive = false,
   lift = false,
   refract = false,
+  lit = false,
 }: GlassOptions = {}): string {
   return cx(
     'glass',
@@ -65,6 +68,7 @@ export function glassClasses({
     interactive && 'glass-interactive',
     lift && 'glass-lift',
     refract && 'glass-refract',
+    lit && 'glass-lit',
   );
 }
 
@@ -83,6 +87,7 @@ function GlassInner<T extends ElementType = 'div'>(
     interactive,
     lift,
     refract,
+    lit,
     className,
     children,
     ...rest
@@ -94,7 +99,7 @@ function GlassInner<T extends ElementType = 'div'>(
     <Component
       ref={ref}
       className={cx(
-        glassClasses({ tone, thickness, shape, interactive, lift, refract }),
+        glassClasses({ tone, thickness, shape, interactive, lift, refract, lit }),
         className,
       )}
       {...rest}

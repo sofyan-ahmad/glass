@@ -33,7 +33,12 @@ export interface GlassSheetProps {
 const needsLightDismissFallback = () =>
   typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype);
 
+/**
+ * On the backdrop. A press there targets the dialog itself; one on a menu or popover that
+ * reaches past the sheet's edge is outside its box too, but targets something in it.
+ */
 const isOutside = (e: ReactMouseEvent<HTMLDialogElement>) => {
+  if (e.target !== e.currentTarget) return false;
   const r = e.currentTarget.getBoundingClientRect();
   return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
 };

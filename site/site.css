@@ -1,0 +1,486 @@
+/* The playground's own styles. Unlayered, so they beat the glass layers.
+   Layout: an optician's chart. Wide, heavy letters on a cool ground, split by the red and green
+   of the duochrome test, so the glass has something to bend and to colour. */
+:root {
+  --lg-c-canvas: 233 237 237;
+  --lg-c-ink: 17 28 30;
+  --lg-c-ink-2: 78 91 94;
+  --chart-red: #ef4f45;
+  --chart-green: #35a574;
+  --chart-ink: #10191a;
+  --font: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --gutter: max(16px, min(4vw, 48px));
+}
+
+:root[data-theme='dark'] {
+  --lg-c-canvas: 12 17 18;
+  --lg-c-paper: 24 31 33;
+  --lg-c-raised: 47 57 60;
+  --lg-c-ink: 236 242 242;
+  --lg-c-ink-2: 157 171 174;
+  --chart-red: #c23b34;
+  --chart-green: #1f7f57;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-padding-top: 88px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: rgb(var(--lg-c-ink));
+  background-color: rgb(var(--lg-c-canvas));
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.125rem, 5.5vw, 4rem);
+  line-height: 1.02;
+}
+
+h2 {
+  font-size: clamp(1.625rem, 3.5vw, 2.5rem);
+  line-height: 1.1;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+}
+
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  color: rgb(var(--lg-c-ink));
+  background: rgb(var(--lg-c-paper));
+}
+
+.skip:not(:focus) {
+  clip-path: inset(50%);
+}
+
+/* ── Bar ─────────────────────────────────────────────────────────────── */
+.bar-wrap {
+  position: sticky;
+  top: 12px;
+  z-index: 20;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--gutter));
+  margin: 12px auto 0;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.25rem 0.25rem 1.25rem;
+}
+
+.bar-name {
+  font-stretch: 125%;
+  font-weight: 800;
+}
+
+.bar-version {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--lg-c-ink) / 0.75);
+}
+
+/* ── Sections ────────────────────────────────────────────────────────── */
+section {
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: clamp(40px, 7vw, 88px) var(--gutter) 0;
+}
+
+section:last-child {
+  padding-bottom: clamp(56px, 8vw, 104px);
+}
+
+.lead,
+.hero-text p {
+  max-width: 60ch;
+  margin: 0.75rem 0 0;
+  font-size: 1.0625rem;
+  color: rgb(var(--lg-c-ink-2));
+}
+
+.hero-text {
+  display: grid;
+  align-items: end;
+  gap: 1rem 3rem;
+}
+
+@media (min-width: 860px) {
+  .hero-text {
+    grid-template-columns: 3fr 2fr;
+  }
+}
+
+/* ── Bench ───────────────────────────────────────────────────────────── */
+.bench {
+  margin-top: 2rem;
+}
+
+.bench-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  color: var(--chart-ink);
+  background: linear-gradient(90deg, var(--chart-red) 50%, var(--chart-green) 50%);
+}
+
+.chart {
+  display: grid;
+  justify-items: center;
+  padding: 1.5rem 1rem;
+  user-select: none;
+}
+
+.chart-row {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 100%;
+}
+
+.chart-letters {
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 1.12;
+  word-spacing: 0.35em;
+  white-space: nowrap;
+}
+
+.chart-acuity {
+  position: absolute;
+  inset-block: 0;
+  right: 0.5rem;
+  display: grid;
+  align-items: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-row:nth-child(1) {
+  font-size: clamp(5rem, 13vw, 9rem);
+}
+.chart-row:nth-child(2) {
+  font-size: clamp(3.25rem, 8vw, 5.5rem);
+}
+.chart-row:nth-child(3) {
+  font-size: clamp(2.375rem, 5.5vw, 3.75rem);
+}
+.chart-row:nth-child(4) {
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
+}
+.chart-row:nth-child(5) {
+  font-size: clamp(1.375rem, 3vw, 2rem);
+}
+.chart-row:nth-child(6) {
+  font-size: clamp(1.125rem, 2.2vw, 1.5rem);
+}
+.chart-row:nth-child(7) {
+  font-size: 1rem;
+}
+.chart-row:nth-child(8) {
+  font-size: 0.8125rem;
+}
+
+.bench-lens {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 56px;
+  cursor: grab;
+  /* A finger on the lens moves the lens; beside it, the page scrolls. */
+  touch-action: none;
+}
+
+.bench-lens:active {
+  cursor: grabbing;
+}
+
+.bench-lens:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.bench-controls {
+  display: grid;
+  gap: 0.5rem 2rem;
+  margin-top: 1.25rem;
+}
+
+@media (min-width: 720px) {
+  .bench-controls {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.note {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.875rem;
+  color: rgb(var(--lg-c-ink-2));
+}
+
+/* ── Theme tuner ─────────────────────────────────────────────────────── */
+.tuner {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+@media (min-width: 860px) {
+  .tuner {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.tuner > * {
+  min-width: 0;
+}
+
+.tuner-panel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.5rem;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.swatch,
+.swatches input {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.swatch[aria-pressed='true'] {
+  box-shadow:
+    inset 0 0 0 3px rgb(var(--lg-c-paper)),
+    0 0 0 2px rgb(var(--lg-c-ink));
+}
+
+.swatches input {
+  border-radius: 12px;
+  background: none;
+}
+
+:is(.swatch, .swatches input, .demo-code summary, pre):focus-visible {
+  outline: 2px solid var(--lg-accent);
+  outline-offset: 3px;
+}
+
+/* ── Code ────────────────────────────────────────────────────────────── */
+.code {
+  position: relative;
+  min-width: 0;
+  border-radius: 16px;
+  background: rgb(var(--lg-c-paper));
+}
+
+.code pre {
+  height: 100%;
+  margin: 0;
+  padding: 3.25rem 1.25rem 1.25rem;
+  overflow-x: auto;
+  border-radius: inherit;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.code .glass-btn {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+}
+
+/* ── Gallery ─────────────────────────────────────────────────────────── */
+.gallery {
+  columns: 2 26rem;
+  column-gap: 1.25rem;
+  margin-top: 1.75rem;
+}
+
+.demo {
+  display: inline-block;
+  width: 100%;
+  margin-bottom: 1.25rem;
+  padding: 1.5rem;
+  border-radius: 20px;
+  background: rgb(var(--lg-c-paper));
+}
+
+.demo header p {
+  margin: 0.25rem 0 0;
+  font-size: 0.9375rem;
+  color: rgb(var(--lg-c-ink-2));
+}
+
+.demo-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.demo-stage hr {
+  width: 100%;
+  height: 1px;
+  margin: 0;
+  border: 0;
+  background: rgb(var(--lg-c-line) / 0.1);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.indent {
+  margin-top: -1rem;
+  padding-inline-start: 2.125rem;
+}
+
+.on-colour {
+  display: grid;
+  justify-items: center;
+  padding: 2rem 0.5rem;
+  border-radius: 16px;
+  background: linear-gradient(90deg, var(--chart-red) 50%, var(--chart-green) 50%);
+}
+
+.glass-tab-panel {
+  padding: 0.75rem 0.25rem 0;
+}
+
+.demo-code {
+  margin-top: 1.25rem;
+  border-top: 1px solid rgb(var(--lg-c-line) / 0.1);
+}
+
+.demo-code summary {
+  min-height: 44px;
+  padding-top: 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.demo-code .code {
+  margin-top: 0.5rem;
+  background: rgb(var(--lg-c-canvas));
+}
+
+/* ── Install ─────────────────────────────────────────────────────────── */
+.install {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.install .code pre {
+  padding-top: 1.25rem;
+  padding-right: 6rem;
+}
+
+table {
+  width: 100%;
+  margin-top: 2rem;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+caption {
+  padding-bottom: 0.5rem;
+  font-weight: 700;
+  text-align: start;
+}
+
+th,
+td {
+  padding: 0.75rem 0.75rem 0.75rem 0;
+  border-bottom: 1px solid rgb(var(--lg-c-line) / 0.14);
+  text-align: start;
+  vertical-align: top;
+}
+
+thead th {
+  color: rgb(var(--lg-c-ink-2));
+}
+
+tbody th {
+  font-weight: 600;
+}
+
+@media (max-width: 520px) {
+  .bar {
+    padding-inline-start: 1rem;
+  }
+
+  .bar-version,
+  .bar-search {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .demo {
+    padding: 1.25rem 1rem;
+  }
+
+  .install .code pre {
+    padding: 3.25rem 1.25rem 1.25rem;
+  }
+}

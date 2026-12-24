@@ -1,0 +1,1192 @@
+/*
+ * @sofyan/glass: controls, lens and light
+ * ---------------------------------------------------------------------------
+ * Import it after glass.css (or tailwind.css), and before or after dark.css:
+ *
+ *   @import '@sofyan/glass/tailwind.css';
+ *   @import '@sofyan/glass/controls.css';
+ *
+ * What it adds to the material:
+ *   - lens and light: glass-lens (its edge bends the page behind it) and glass-lit (it
+ *     brightens near the pointer)
+ *   - controls: switch, checkbox, radio, segmented control, slider
+ *   - overlays: tooltip, popover, command palette
+ *   - status: progress, spinner, skeleton
+ *   - layout: accordion, tab bar
+ *
+ * A file of its own, so an app that needs only the material does not load it. It reads the
+ * tokens of glass.css, so your theme and dark.css apply here too. Extra tokens, each with a
+ * default where it is used:
+ *   --lg-control-edge   rgb(var(--lg-c-line) / 0.45), the edge of an unchecked control. At
+ *                       least 3:1 on the paper in both themes (WCAG 1.4.11)
+ *   --lg-track          rgb(var(--lg-c-line) / 0.1), the empty part of a track
+ *   --lg-on-accent      #fff, what is drawn on the accent: ticks, dots
+ *   --lg-glow           rgb(255 255 255 / 0.22), the light of glass-lit
+ *   --lg-lens-blur      1px, the blur of a glass-lens that refracts
+ *
+ * Cascade: the same layers as glass.css, so Tailwind utilities always beat these classes.
+ */
+
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* ── Lens ───────────────────────────────────────────────────────────── */
+  /* On a .glass surface: clearer than the material, with light on two opposite edges, as on a
+     thick piece of glass. Without refraction (all but Chromium) it is a light blur. */
+  .glass-lens {
+    --lg-fill: rgb(255 255 255 / 0.12);
+    --lg-fill-hover: rgb(255 255 255 / 0.2);
+    --lg-rim: rgb(255 255 255 / 0.85);
+    --lg-edge: rgb(255 255 255 / 0.18);
+    --lg-surface-sheen: none;
+    --lg-surface-blur: 6px;
+    box-shadow:
+      inset 0 0 0 1px var(--lg-edge),
+      inset 0 1px 6px rgb(255 255 255 / 0.3),
+      inset 0 -6px 14px -8px rgb(0 0 0 / 0.25),
+      var(--lg-shadow);
+  }
+
+  .glass-lens::before {
+    background: linear-gradient(
+      135deg,
+      var(--lg-rim),
+      transparent 30%,
+      transparent 70%,
+      var(--lg-rim)
+    );
+  }
+
+  /* Set by attachGlassLens() with the filter for this element's size. Blur after the bend, and
+     little of it: the point is to see what is bent. */
+  .glass-lens[data-lg-lens] {
+    -webkit-backdrop-filter: var(--lg-lens) blur(var(--lg-lens-blur, 1px))
+      saturate(var(--lg-saturate));
+    backdrop-filter: var(--lg-lens) blur(var(--lg-lens-blur, 1px)) saturate(var(--lg-saturate));
+  }
+
+  /* ── Light ──────────────────────────────────────────────────────────── */
+  /* attachGlassLight() writes --lg-light-x and -y. Until it does, the light is off to the side,
+     where it shows nothing. */
+  .glass-lit {
+    background-image:
+      radial-gradient(
+        circle 14rem at var(--lg-light-x, -20rem) var(--lg-light-y, -20rem),
+        var(--lg-glow, rgb(255 255 255 / 0.22)),
+        transparent
+      ),
+      var(--lg-surface-sheen, none);
+  }
+
+  .glass-lit::before {
+    background:
+      radial-gradient(
+        circle 12rem at var(--lg-light-x, -20rem) var(--lg-light-y, -20rem),
+        rgb(255 255 255 / 0.95),
+        transparent
+      ),
+      linear-gradient(180deg, var(--lg-rim) 0%, var(--lg-rim-low) 40%);
+  }
+
+  /* ── Shared by the controls ─────────────────────────────────────────── */
+  /* Out of sight, still read and still focusable. */
+  .glass-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* A control and its text. The whole row takes the press, so it is the 44px target. */
+  .glass-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    min-height: 44px;
+    padding-block: 0.625rem;
+    box-sizing: border-box;
+    cursor: pointer;
+  }
+
+  .glass-choice-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5rem;
+    color: rgb(var(--lg-c-ink));
+  }
+
+  .glass-choice-hint,
+  .glass-choice-error {
+    display: block;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: rgb(var(--lg-c-ink-2));
+  }
+
+  .glass-choice-error {
+    font-weight: 500;
+    color: var(--lg-danger-text);
+  }
+
+  /* A settings row: the text first, the control at the end. */
+  .glass-choice-end {
+    flex-direction: row-reverse;
+  }
+
+  .glass-choice:has(:disabled) {
+    cursor: not-allowed;
+  }
+
+  .glass-choice:has(:disabled) .glass-choice-text {
+    opacity: 0.5;
+  }
+
+  /* The native input is the control: it takes the focus, the keys and the form value, and
+     draws itself, so these work as plain HTML too. */
+  .glass-switch,
+  .glass-checkbox,
+  .glass-radio {
+    -webkit-appearance: none;
+    appearance: none;
+    position: relative;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    margin: 0;
+    background-color: rgb(var(--lg-c-paper) / 0.55);
+    box-shadow: inset 0 0 0 1.5px var(--lg-control-edge, rgb(var(--lg-c-line) / 0.45));
+    cursor: pointer;
+    transition:
+      background-color var(--lg-duration-fast) ease,
+      box-shadow var(--lg-duration-fast) ease;
+  }
+
+  .glass-switch::before,
+  .glass-checkbox::before,
+  .glass-radio::before {
+    content: '';
+    position: absolute;
+    transition: transform var(--lg-duration) var(--lg-ease-spring);
+  }
+
+  .glass-switch:checked,
+  .glass-checkbox:is(:checked, :indeterminate),
+  .glass-radio:checked {
+    background-color: var(--lg-accent, var(--color-primary, #0a84ff));
+    box-shadow: none;
+  }
+
+  :is(.glass-checkbox, .glass-switch)[aria-invalid='true'] {
+    box-shadow: inset 0 0 0 1.5px var(--lg-danger-text);
+  }
+
+  /* On the accent a red edge would not show, so there it is a ring around the control. */
+  :is(.glass-checkbox, .glass-switch)[aria-invalid='true']:is(:checked, :indeterminate) {
+    box-shadow:
+      0 0 0 2px rgb(var(--lg-c-paper)),
+      0 0 0 3.5px var(--lg-danger-text);
+  }
+
+  :is(.glass-switch, .glass-checkbox, .glass-radio):focus-visible {
+    outline: 2px solid var(--lg-ring, var(--lg-accent, var(--color-primary, #0a84ff)));
+    outline-offset: 2px;
+  }
+
+  :is(.glass-switch, .glass-checkbox, .glass-radio):disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* ── Switch ─────────────────────────────────────────────────────────── */
+  .glass-switch {
+    width: 3rem;
+    height: 1.75rem;
+    margin-block: -0.125rem;
+    border-radius: 9999px;
+  }
+
+  /* The knob is a bead of glass: it stretches while it is pressed, then springs across. It moves
+     by its inset, not a transform: the inset follows the writing direction by itself. */
+  .glass-switch::before {
+    --lg-knob: 1.375rem;
+    top: 0.1875rem;
+    inset-inline-start: 0.1875rem;
+    width: var(--lg-knob);
+    height: var(--lg-knob);
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #fff, #f1f1f4);
+    box-shadow:
+      0 0 0 0.5px rgb(0 0 0 / 0.12),
+      0 2px 6px rgb(0 0 0 / 0.25);
+    transition:
+      inset-inline-start var(--lg-duration) var(--lg-ease-spring),
+      width var(--lg-duration-fast) var(--lg-ease-out);
+  }
+
+  .glass-switch:checked::before {
+    inset-inline-start: 1.4375rem;
+  }
+
+  .glass-switch:active:not(:disabled)::before {
+    width: 1.625rem;
+  }
+
+  .glass-switch:checked:active:not(:disabled)::before {
+    inset-inline-start: 1.1875rem;
+  }
+
+  /* ── Checkbox and radio ─────────────────────────────────────────────── */
+  .glass-checkbox,
+  .glass-radio {
+    width: 1.375rem;
+    height: 1.375rem;
+    margin-block: 0.0625rem;
+  }
+
+  .glass-checkbox {
+    border-radius: 0.4375rem;
+  }
+
+  .glass-radio {
+    border-radius: 9999px;
+  }
+
+  .glass-checkbox::before {
+    inset: 0;
+    background-color: var(--lg-on-accent, #fff);
+    clip-path: polygon(24% 51%, 32% 43%, 44% 55%, 68% 29%, 77% 37%, 45% 71%);
+    transform: scale(0);
+  }
+
+  .glass-checkbox:indeterminate::before {
+    clip-path: inset(44% 25% round 1px);
+  }
+
+  .glass-checkbox:is(:checked, :indeterminate)::before {
+    transform: scale(1);
+  }
+
+  .glass-radio::before {
+    inset: 0.4375rem;
+    border-radius: 9999px;
+    background-color: var(--lg-on-accent, #fff);
+    transform: scale(0);
+  }
+
+  .glass-radio:checked::before {
+    transform: scale(1);
+  }
+
+  /* The group: no <fieldset> chrome. min-width undoes a default that stops it shrinking. */
+  .glass-radio-group {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .glass-radio-group > legend {
+    padding: 0;
+  }
+
+  .glass-radio-group-row .glass-radio-items {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1.5rem;
+  }
+
+  /* ── Segmented control ──────────────────────────────────────────────── */
+  /* Equal segments, and one thumb under them that slides to the chosen one. The component sets
+     --lg-count and --lg-index. */
+  .glass-segmented {
+    --lg-surface-blur: var(--lg-blur-thin);
+    position: relative;
+    isolation: isolate;
+    display: inline-grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0.1875rem;
+    border: 0;
+    box-sizing: border-box;
+    border-radius: 9999px;
+    color: rgb(var(--lg-c-ink));
+    /* The track tint over the glass fill, so the labels keep their contrast over a photo. */
+    background-color: var(--lg-light-fill);
+    background-image: linear-gradient(
+      var(--lg-track, rgb(var(--lg-c-line) / 0.1)),
+      var(--lg-track, rgb(var(--lg-c-line) / 0.1))
+    );
+    -webkit-backdrop-filter: blur(var(--lg-surface-blur)) saturate(var(--lg-saturate));
+    backdrop-filter: blur(var(--lg-surface-blur)) saturate(var(--lg-saturate));
+  }
+
+  .glass-segmented-fill {
+    display: grid;
+    width: 100%;
+  }
+
+  .glass-segmented-thumb {
+    position: absolute;
+    z-index: -1;
+    inset-block: 0.1875rem;
+    /* The inset, not a transform, so it follows the writing direction. */
+    inset-inline-start: calc(
+      0.1875rem + (100% - 0.375rem) / var(--lg-count, 1) * var(--lg-index, 0)
+    );
+    width: calc((100% - 0.375rem) / var(--lg-count, 1));
+    border-radius: 9999px;
+    background-color: rgb(var(--lg-c-raised));
+    box-shadow:
+      inset 0 0 0 1px var(--lg-control-edge, rgb(var(--lg-c-line) / 0.45)),
+      0 2px 8px rgb(0 0 0 / 0.16);
+    transition: inset-inline-start var(--lg-duration) var(--lg-ease-spring);
+  }
+
+  .glass-segment {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: 38px;
+    padding: 0.25rem 1rem;
+    box-sizing: border-box;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  @media (pointer: coarse) {
+    .glass-segment {
+      min-height: 44px;
+    }
+  }
+
+  /* A label that does not fit takes another line; it is never cut short. */
+  .glass-segment-label {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  /* The radio covers its segment, unseen, so a press or a screen reader's touch lands on it. */
+  .glass-segment > input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+
+  .glass-segment:has(:checked) {
+    font-weight: 600;
+  }
+
+  .glass-segment:has(:focus-visible) {
+    outline: 2px solid var(--lg-ring, var(--lg-accent, var(--color-primary, #0a84ff)));
+    outline-offset: -2px;
+  }
+
+  .glass-segment:has(:disabled) {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  .glass-segment-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  /* ── Slider ─────────────────────────────────────────────────────────── */
+  .glass-slider-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .glass-slider-value {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    color: rgb(var(--lg-c-ink-2));
+  }
+
+  /* The input is 44px tall; only the track in its middle is painted. --lg-slider-fill (0 to 1)
+     is where the thumb is. The thumb's centre runs from half its width to half its width
+     before the end, so the fill does too. */
+  .glass-slider {
+    --lg-thumb: 1.625rem;
+    --lg-slider-end: calc(
+      var(--lg-thumb) / 2 + var(--lg-slider-fill, 0) * (100% - var(--lg-thumb))
+    );
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    border-radius: 0.75rem;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .glass-slider::-webkit-slider-runnable-track {
+    height: 0.375rem;
+    border-radius: 9999px;
+    background: linear-gradient(
+      to right,
+      var(--lg-accent, var(--color-primary, #0a84ff)) var(--lg-slider-end),
+      var(--lg-track, rgb(var(--lg-c-line) / 0.1)) var(--lg-slider-end)
+    );
+  }
+
+  /* By the dir attribute, not :dir(), as in glass.css: a CSS minifier may rewrite that one to a
+     list of languages. */
+  .glass-slider:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::-webkit-slider-runnable-track {
+    background: linear-gradient(
+      to left,
+      var(--lg-accent, var(--color-primary, #0a84ff)) var(--lg-slider-end),
+      var(--lg-track, rgb(var(--lg-c-line) / 0.1)) var(--lg-slider-end)
+    );
+  }
+
+  .glass-slider::-moz-range-track {
+    height: 0.375rem;
+    border-radius: 9999px;
+    background: var(--lg-track, rgb(var(--lg-c-line) / 0.1));
+  }
+
+  .glass-slider::-moz-range-progress {
+    height: 0.375rem;
+    border-radius: 9999px;
+    background: var(--lg-accent, var(--color-primary, #0a84ff));
+  }
+
+  /* Two rules, not a list: an engine drops the whole rule for a pseudo-element it lacks. */
+  .glass-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: var(--lg-thumb);
+    height: var(--lg-thumb);
+    margin-top: calc((0.375rem - var(--lg-thumb)) / 2);
+    border: 0;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #fff, #f1f1f4);
+    box-shadow:
+      0 0 0 1px var(--lg-control-edge, rgb(var(--lg-c-line) / 0.45)),
+      0 2px 8px rgb(0 0 0 / 0.25);
+    transition: transform var(--lg-duration) var(--lg-ease-spring);
+  }
+
+  .glass-slider::-moz-range-thumb {
+    width: var(--lg-thumb);
+    height: var(--lg-thumb);
+    border: 0;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #fff, #f1f1f4);
+    box-shadow:
+      0 0 0 1px var(--lg-control-edge, rgb(var(--lg-c-line) / 0.45)),
+      0 2px 8px rgb(0 0 0 / 0.25);
+    transition: transform var(--lg-duration) var(--lg-ease-spring);
+  }
+
+  .glass-slider:active:not(:disabled)::-webkit-slider-thumb {
+    transform: scale(1.18);
+  }
+
+  .glass-slider:active:not(:disabled)::-moz-range-thumb {
+    transform: scale(1.18);
+  }
+
+  .glass-slider:focus-visible {
+    outline: 2px solid var(--lg-ring, var(--lg-accent, var(--color-primary, #0a84ff)));
+    outline-offset: 0;
+  }
+
+  .glass-slider:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* ── Tooltip ────────────────────────────────────────────────────────── */
+  /* Dark in both themes, dense enough for its text over anything. Placed by script. */
+  .glass-tooltip {
+    position: fixed;
+    z-index: calc(var(--lg-z-menu, 10000) + 1);
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(18rem, calc(100vw - 1rem));
+    padding: 0.375rem 0.625rem;
+    border-radius: 0.625rem;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 500;
+    overflow-wrap: break-word;
+    color: #fff;
+    background-color: rgb(29 29 33 / 0.92);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.14),
+      0 6px 20px rgb(0 0 0 / 0.2);
+    -webkit-backdrop-filter: blur(var(--lg-blur-thin)) saturate(var(--lg-saturate));
+    backdrop-filter: blur(var(--lg-blur-thin)) saturate(var(--lg-saturate));
+    animation: lg-tooltip-in var(--lg-duration-fast) var(--lg-ease-out);
+  }
+
+  /* ── Popover ────────────────────────────────────────────────────────── */
+  /* With .glass-menu and .glass-menu-floating: the same panel, with room for content. */
+  .glass-popover {
+    display: block;
+    width: max-content;
+    max-width: min(22rem, calc(100vw - 1rem));
+    padding: 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    color: rgb(var(--lg-c-ink));
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+  }
+
+  /* ── Progress ───────────────────────────────────────────────────────── */
+  .glass-progress-track {
+    height: 0.5rem;
+    overflow: hidden;
+    border-radius: 9999px;
+    background-color: var(--lg-track, rgb(var(--lg-c-line) / 0.1));
+    box-shadow: inset 0 0 0 1px rgb(var(--lg-c-line) / 0.06);
+  }
+
+  .glass-progress-bar {
+    height: 100%;
+    border-radius: inherit;
+    background-color: var(--lg-accent, var(--color-primary, #0a84ff));
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 60%);
+    transition: width var(--lg-duration) var(--lg-ease-out);
+  }
+
+  /* No known end: a short bar runs along the track. */
+  .glass-progress-indeterminate .glass-progress-bar {
+    width: 40%;
+    animation: lg-progress 1.4s ease-in-out infinite;
+  }
+
+  /* ── Spinner and skeleton ───────────────────────────────────────────── */
+  .glass-spinner {
+    display: inline-flex;
+    vertical-align: middle;
+  }
+
+  .glass-spinner-arc {
+    box-sizing: border-box;
+    width: var(--lg-spinner-size, 1.25rem);
+    height: var(--lg-spinner-size, 1.25rem);
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 9999px;
+    animation: lg-controls-spin 0.8s linear infinite;
+  }
+
+  .glass-skeleton {
+    display: block;
+    height: 1rem;
+    border-radius: 0.5rem;
+    background-color: rgb(var(--lg-c-line) / 0.08);
+    background-image: linear-gradient(
+      100deg,
+      transparent 30%,
+      rgb(var(--lg-c-raised) / 0.6) 50%,
+      transparent 70%
+    );
+    background-size: 250% 100%;
+    animation: lg-shimmer 1.6s linear infinite;
+  }
+
+  .glass-skeleton + .glass-skeleton {
+    margin-top: 0.625rem;
+  }
+
+  .glass-skeleton-circle {
+    border-radius: 9999px;
+  }
+
+  /* ── Accordion ──────────────────────────────────────────────────────── */
+  .glass-accordion-item + .glass-accordion-item {
+    border-top: 1px solid rgb(var(--lg-c-line) / 0.1);
+  }
+
+  .glass-accordion-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 44px;
+    padding: 0.75rem 1.25rem;
+    box-sizing: border-box;
+    border-radius: var(--lg-radius-sm);
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .glass-accordion-title::-webkit-details-marker {
+    display: none;
+  }
+
+  .glass-accordion-title::after {
+    content: '';
+    flex-shrink: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-inline-end: 0.25rem;
+    border-right: 1.75px solid;
+    border-bottom: 1.75px solid;
+    opacity: 0.6;
+    transform: translateY(-25%) rotate(45deg);
+    transition: transform var(--lg-duration) var(--lg-ease-spring);
+  }
+
+  .glass-accordion-item[open] > .glass-accordion-title::after {
+    transform: translateY(25%) rotate(225deg);
+  }
+
+  .glass-accordion-title:focus-visible {
+    outline: 2px solid var(--lg-ring, var(--lg-accent, var(--color-primary, #0a84ff)));
+    outline-offset: -3px;
+  }
+
+  .glass-accordion-body {
+    padding: 0 1.25rem 1.125rem;
+    font-size: 0.9375rem;
+    line-height: 1.5rem;
+  }
+
+  /* Opens to its own height where the browser can animate to `auto`; at once elsewhere. */
+  @supports (interpolate-size: allow-keywords) {
+    .glass-accordion-item {
+      interpolate-size: allow-keywords;
+    }
+
+    .glass-accordion-item::details-content {
+      height: 0;
+      overflow: clip;
+      transition:
+        height var(--lg-duration) var(--lg-ease-out),
+        content-visibility var(--lg-duration) allow-discrete;
+    }
+
+    .glass-accordion-item[open]::details-content {
+      height: auto;
+    }
+  }
+
+  /* ── Tab bar ────────────────────────────────────────────────────────── */
+  /* The main navigation of an app: a capsule of links with an icon and a label. */
+  .glass-tabbar {
+    --lg-surface-blur: var(--lg-blur);
+    --lg-shadow: var(--lg-shadow-lg);
+    /* A grid, so every item is as wide as the longest label. Without room for that, a label
+       takes another line. */
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0.125rem;
+    width: max-content;
+    max-width: 100%;
+    margin: 0;
+    padding: 0.25rem;
+    box-sizing: border-box;
+    border-radius: 9999px;
+    list-style: none;
+  }
+
+  .glass-tabbar-floating {
+    position: fixed;
+    z-index: 50;
+    right: 0;
+    bottom: max(env(safe-area-inset-bottom), 0.75rem);
+    left: 0;
+    max-width: calc(100% - 1.5rem);
+    margin-inline: auto;
+  }
+
+  .glass-tabbar-cell {
+    display: flex;
+    min-width: 0;
+  }
+
+  .glass-tabbar-item {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    min-width: 0;
+    min-height: 3.25rem;
+    /* Less at the sides on a narrow phone, so five labels fit. */
+    padding: 0.375rem min(0.875rem, 2vw);
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 9999px;
+    font: inherit;
+    font-size: 0.6875rem;
+    line-height: 0.875rem;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    color: inherit;
+    background-color: transparent;
+    cursor: pointer;
+    transition: background-color var(--lg-duration-fast) ease;
+  }
+
+  .glass-tabbar-item-label {
+    max-width: 100%;
+    overflow-wrap: break-word;
+  }
+
+  /* On a nearly solid pill, as the selected tab: the accent text needs a ground of its own, since
+     anything may be behind the bar. */
+  .glass-tabbar-item[aria-current] {
+    color: var(--lg-accent-text, rgb(var(--lg-c-ink)));
+    background-color: rgb(var(--lg-c-raised) / 0.88);
+  }
+
+  @supports (color: color-mix(in srgb, red, red)) {
+    .glass-tabbar-item[aria-current] {
+      color: var(
+        --lg-accent-text,
+        color-mix(
+          in srgb,
+          var(--lg-accent, var(--color-primary, #0a84ff)) 70%,
+          rgb(var(--lg-c-ink))
+        )
+      );
+    }
+  }
+
+  @media (hover: hover) {
+    .glass-tabbar-item:not([aria-current]):hover {
+      background-color: rgb(var(--lg-c-line) / 0.05);
+    }
+  }
+
+  .glass-tabbar-item:focus-visible {
+    outline: 2px solid var(--lg-ring, var(--lg-accent, var(--color-primary, #0a84ff)));
+    outline-offset: -2px;
+  }
+
+  .glass-tabbar-icon {
+    position: relative;
+    display: inline-flex;
+    width: 1.5rem;
+    height: 1.5rem;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .glass-tabbar-badge {
+    position: absolute;
+    top: -0.25rem;
+    inset-inline-start: 0.875rem;
+    min-width: 1rem;
+    padding: 0 0.25rem;
+    box-sizing: border-box;
+    border-radius: 9999px;
+    font-size: 0.625rem;
+    line-height: 1rem;
+    font-weight: 700;
+    color: #fff;
+    background-color: var(--lg-danger-fill);
+  }
+
+  /* ── Command palette ────────────────────────────────────────────────── */
+  /* A <dialog>, high on the screen so the list grows down without moving the input. */
+  dialog.glass-command {
+    width: min(36rem, calc(100% - 1.5rem));
+    max-width: none;
+    max-height: min(30rem, 70vh);
+    margin: 12vh auto auto;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    border-radius: var(--lg-radius-xl);
+    color: rgb(var(--lg-c-ink));
+    background-color: rgb(var(--lg-c-paper) / 0.88);
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--lg-c-line) / 0.1),
+      inset 0 1px 0 var(--lg-light-rim),
+      var(--lg-shadow-lg);
+    -webkit-backdrop-filter: blur(var(--lg-blur-thick)) saturate(var(--lg-saturate));
+    backdrop-filter: blur(var(--lg-blur-thick)) saturate(var(--lg-saturate));
+  }
+
+  dialog.glass-command[open] {
+    display: flex;
+    flex-direction: column;
+    animation: lg-command-in var(--lg-duration) var(--lg-ease-spring);
+  }
+
+  /* With a fallback: before Chrome 122, ::backdrop inherits no custom properties. */
+  dialog.glass-command::backdrop {
+    background-color: var(--lg-scrim, rgb(0 0 0 / 0.4));
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    dialog.glass-command {
+      background-color: rgb(var(--lg-c-paper));
+    }
+
+    .glass-tooltip {
+      background-color: rgb(29 29 33);
+    }
+
+    .glass-lens {
+      --lg-fill: var(--lg-light-fill);
+      --lg-fill-hover: var(--lg-light-fill-hover);
+      --lg-surface-blur: 0px;
+    }
+
+    .glass-lens[data-lg-lens] {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  .glass-command-head {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    padding-inline-end: 0.375rem;
+    border-bottom: 1px solid rgb(var(--lg-c-line) / 0.1);
+  }
+
+  .glass-command-head:focus-within {
+    border-bottom-color: var(--lg-accent, var(--color-primary, #0a84ff));
+  }
+
+  .glass-command-close {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    color: rgb(var(--lg-c-ink-2));
+    background: transparent;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .glass-command-close:hover {
+      background-color: rgb(var(--lg-c-line) / 0.08);
+    }
+  }
+
+  .glass-command-close:focus-visible {
+    outline: 2px solid var(--lg-ring, var(--lg-accent, var(--color-primary, #0a84ff)));
+    outline-offset: -2px;
+  }
+
+  .glass-command-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 56px;
+    padding: 0 1.25rem;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 0;
+    font: inherit;
+    font-size: 1.0625rem;
+    color: inherit;
+    background: transparent;
+  }
+
+  /* The caret, the line under it and the highlighted option show the focus. */
+  .glass-command-input:focus {
+    outline: none;
+  }
+
+  .glass-command-input::placeholder {
+    color: rgb(var(--lg-c-ink-2));
+    opacity: 1;
+  }
+
+  .glass-command-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 0.5rem;
+  }
+
+  .glass-command-group {
+    padding: 0.625rem 0.75rem 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+    color: rgb(var(--lg-c-ink-2));
+  }
+
+  .glass-command-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 44px;
+    padding: 0.375rem 0.75rem;
+    box-sizing: border-box;
+    border-radius: 0.75rem;
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    cursor: pointer;
+  }
+
+  .glass-command-item[aria-selected='true'] {
+    background-color: rgb(var(--lg-c-line) / 0.09);
+  }
+
+  .glass-command-item[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .glass-command-item-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .glass-command-item-text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .glass-command-item-hint {
+    display: block;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: rgb(var(--lg-c-ink-2));
+  }
+
+  .glass-command-empty {
+    margin: 0;
+    padding: 2rem 1rem;
+    text-align: center;
+    color: rgb(var(--lg-c-ink-2));
+  }
+
+  .glass-kbd {
+    flex-shrink: 0;
+    padding: 0.0625rem 0.375rem;
+    border-radius: 0.375rem;
+    font: inherit;
+    font-size: 0.75rem;
+    line-height: 1.125rem;
+    color: rgb(var(--lg-c-ink-2));
+    background-color: rgb(var(--lg-c-line) / 0.05);
+    box-shadow: inset 0 0 0 1px rgb(var(--lg-c-line) / 0.12);
+  }
+
+  /* ── Keyframes ──────────────────────────────────────────────────────── */
+  @keyframes lg-tooltip-in {
+    from {
+      transform: scale(0.96);
+    }
+  }
+
+  @keyframes lg-command-in {
+    from {
+      transform: scale(0.96) translateY(-8px);
+    }
+  }
+
+  /* A margin, not a transform, so it runs with the writing direction. */
+  @keyframes lg-progress {
+    from {
+      margin-inline-start: -42%;
+    }
+    to {
+      margin-inline-start: 102%;
+    }
+  }
+
+  @keyframes lg-controls-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes lg-shimmer {
+    from {
+      background-position: 125% 0;
+    }
+    to {
+      background-position: -125% 0;
+    }
+  }
+
+  /* ── Forced colours ─────────────────────────────────────────────────── */
+  /* Fills and shadows are dropped, and they carry the state here. So the edges become borders,
+     and what is on is painted in Highlight, which needs forced-color-adjust: none. */
+  @media (forced-colors: active) {
+    .glass-switch,
+    .glass-checkbox,
+    .glass-radio {
+      border: 1px solid ButtonText;
+    }
+
+    .glass-switch::before {
+      forced-color-adjust: none;
+      margin: -1px;
+      background: ButtonText;
+    }
+
+    .glass-switch:checked,
+    .glass-checkbox:is(:checked, :indeterminate),
+    .glass-radio:checked {
+      forced-color-adjust: none;
+      background-color: Highlight;
+    }
+
+    .glass-switch:checked::before,
+    .glass-checkbox::before,
+    .glass-radio::before {
+      forced-color-adjust: none;
+      background: HighlightText;
+    }
+
+    .glass-segmented,
+    .glass-tooltip,
+    .glass-tabbar,
+    .glass-progress-track,
+    dialog.glass-command {
+      border: 1px solid CanvasText;
+    }
+
+    .glass-segmented-thumb {
+      border: 2px solid Highlight;
+      box-sizing: border-box;
+    }
+
+    .glass-progress-bar {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+
+    .glass-slider::-webkit-slider-runnable-track {
+      border: 1px solid CanvasText;
+    }
+
+    .glass-slider::-webkit-slider-thumb {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+
+    .glass-slider::-moz-range-track {
+      border: 1px solid CanvasText;
+    }
+
+    .glass-slider::-moz-range-progress {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+
+    .glass-slider::-moz-range-thumb {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+
+    /* Its gap is a transparent border, which would be painted too. */
+    .glass-spinner-arc {
+      forced-color-adjust: none;
+      border-color: CanvasText;
+      border-top-color: transparent;
+    }
+
+    /* A border, so the focus outline outside it still says something else. */
+    .glass-tabbar-item[aria-current] {
+      border: 2px solid Highlight;
+    }
+
+    .glass-tabbar-item:focus-visible {
+      outline-offset: 2px;
+    }
+
+    .glass-command-item[aria-selected='true'] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
+  /* ── Reduced motion (last, so it wins over everything above) ────────── */
+  /* Progress still has to say "working", so the spinner turns slowly. The skeleton holds still,
+     and so does the bar, in stripes: a plain full one would say "done". */
+  @media (prefers-reduced-motion: reduce) {
+    .glass-switch,
+    .glass-switch::before,
+    .glass-checkbox::before,
+    .glass-radio::before,
+    .glass-segmented-thumb,
+    .glass-progress-bar,
+    .glass-accordion-title::after {
+      transition: none;
+    }
+
+    /* Each on its own: an engine drops a whole list for one pseudo-element it lacks. */
+    .glass-accordion-item::details-content {
+      transition: none;
+    }
+
+    .glass-slider::-webkit-slider-thumb {
+      transition: none;
+    }
+
+    .glass-slider::-moz-range-thumb {
+      transition: none;
+    }
+
+    .glass-tooltip,
+    .glass-skeleton,
+    dialog.glass-command[open] {
+      animation: none;
+    }
+
+    .glass-progress-indeterminate .glass-progress-bar {
+      width: 100%;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgb(255 255 255 / 0.55) 0 0.375rem,
+        transparent 0.375rem 0.75rem
+      );
+      animation: none;
+    }
+
+    .glass-spinner-arc {
+      animation-duration: 3s;
+    }
+  }
+}

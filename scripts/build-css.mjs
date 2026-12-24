@@ -1,9 +1,9 @@
 // tsup builds the JS. The stylesheets ship as written, plus an unlayered build of glass.css
-// and dark.css for apps that can't use cascade layers (see unlayer.mjs), and buttons.css, the
+// dark.css and controls.css for apps that can't use cascade layers (see unlayer.mjs), and buttons.css, the
 // button alone, for apps whose own classes clash with the other glass ones (see buttons-css.mjs).
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { buttonsCss } from './buttons-css.mjs';
-import { unlayer } from './unlayer.mjs';
+import { dropReset, unlayer } from './unlayer.mjs';
 
 /** Lines of a block comment, ` * `-prefixed; an empty string is a blank line. */
 const comment = (...lines) => lines.map((line) => (line ? ` * ${line}\n` : ' *\n')).join('');
@@ -82,6 +82,38 @@ const UNLAYERED = [
       [' * stay as they are.\n */', ` * stay as they are.\n *\n${cascade} */`],
     ],
   },
+  {
+    source: 'controls.css',
+    output: 'controls.unlayered.css',
+    header: [
+      [
+        ' * @sofyan/glass: controls, lens and light\n',
+        ' * @sofyan/glass: controls, lens and light, unlayered build\n',
+      ],
+      [
+        comment(
+          'Import it after glass.css (or tailwind.css), and before or after dark.css:',
+          '',
+          "  @import '@sofyan/glass/tailwind.css';",
+          "  @import '@sofyan/glass/controls.css';",
+        ),
+        generatedFrom('controls.css') +
+          comment(
+            '',
+            'The controls for glass.unlayered.css. Import it after that file:',
+            '',
+            "  @import '@sofyan/glass/glass.unlayered.css';",
+            "  @import '@sofyan/glass/controls.unlayered.css';",
+          ),
+      ],
+      [
+        comment(
+          'Cascade: the same layers as glass.css, so Tailwind utilities always beat these classes.',
+        ),
+        cascade,
+      ],
+    ],
+  },
 ];
 
 function replaceOnce(text, find, replacement, file) {
@@ -97,7 +129,7 @@ function replaceOnce(text, find, replacement, file) {
 }
 
 mkdirSync('dist', { recursive: true });
-for (const file of ['glass.css', 'tailwind.css', 'dark.css']) {
+for (const file of ['glass.css', 'tailwind.css', 'dark.css', 'controls.css']) {
   copyFileSync(`src/${file}`, `dist/${file}`);
 }
 
@@ -105,7 +137,7 @@ for (const { source, output, header } of UNLAYERED) {
   const from = `src/${source}`;
   let css = readFileSync(from, 'utf8');
   for (const [find, replacement] of header) css = replaceOnce(css, find, replacement, from);
-  writeFileSync(`dist/${output}`, unlayer(css, { from }));
+  writeFileSync(`dist/${output}`, unlayer(dropReset(css), { from }));
 }
 
 writeFileSync('dist/buttons.css', buttonsCss(readFileSync('src/glass.css', 'utf8')));

@@ -144,6 +144,21 @@ describe('GlassSheet', () => {
     expect(document.activeElement).toBe(dialog);
   });
 
+  it('closes on a press on the backdrop, not on one in a menu that reaches past its edge', () => {
+    const { dialog, onClose } = setup();
+    // jsdom drops the coordinates of a PointerEvent, not those of a MouseEvent.
+    const press = (target: Element) => {
+      for (const type of ['pointerdown', 'pointerup']) {
+        fireEvent(target, new MouseEvent(type, { bubbles: true, clientX: 500, clientY: 10 }));
+      }
+    };
+    press(screen.getByText('Body text'));
+    expect(onClose).not.toHaveBeenCalled();
+
+    press(dialog);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('closes from the close button, named by closeLabel', () => {
     const { dialog, onClose } = setup();
     fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));

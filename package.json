@@ -1,6 +1,6 @@
 {
   "name": "@sofyan/glass",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Liquid Glass material for the web: CSS (Tailwind v4 friendly) and React components, including a swipe-to-close sheet.",
   "license": "MIT",
   "private": false,
@@ -28,9 +28,11 @@
     "./glass.css": "./dist/glass.css",
     "./tailwind.css": "./dist/tailwind.css",
     "./dark.css": "./dist/dark.css",
+    "./controls.css": "./dist/controls.css",
     "./buttons.css": "./dist/buttons.css",
     "./glass.unlayered.css": "./dist/glass.unlayered.css",
     "./dark.unlayered.css": "./dist/dark.unlayered.css",
+    "./controls.unlayered.css": "./dist/controls.unlayered.css",
     "./core": {
       "types": "./dist/core/index.d.ts",
       "import": "./dist/core/index.js"
@@ -42,9 +44,12 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "tsup && node scripts/build-css.mjs",
+    "build": "tsup && node scripts/build-css.mjs && node scripts/use-client.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:browser": "vite build site && node scripts/browser-check.mjs",
+    "site": "vite site",
+    "site:build": "vite build site",
     "format": "prettier -w .",
     "format:check": "prettier -c .",
     "prepublishOnly": "pnpm typecheck && pnpm test && pnpm build"
@@ -67,7 +72,10 @@
     "@testing-library/user-event": "^14.6.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6",
+    "axe-core": "^4.14.1",
     "jsdom": "^25.0.1",
+    "playwright": "^1.65.1",
     "postcss": "^8.5.34",
     "postcss-selector-parser": "^7.2.1",
     "prettier": "^3.6.0",
@@ -75,6 +83,7 @@
     "react-dom": "^19.2.0",
     "tsup": "^9.0.0",
     "typescript": "^5.9.3",
+    "vite": "^8",
     "vitest": "^4.1.12"
   },
   "packageManager": "pnpm@10.2.0"

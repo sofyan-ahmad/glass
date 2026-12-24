@@ -20,6 +20,8 @@ import { createPortal } from 'react-dom';
 import { cx } from './cx';
 import { renders } from './node';
 import { placeMenu, type MenuPlacement } from './placeMenu';
+import { setRef, useIsomorphicLayoutEffect } from './refs';
+import { floatingContainer, visibleViewport } from './viewport';
 
 export type GlassMenuAlign = 'start' | 'end';
 export type GlassMenuItemTone = 'neutral' | 'danger';
@@ -122,10 +124,6 @@ const PRINTABLE = /^\S$/u;
  */
 const openFocus = new WeakMap<Element, Edge>();
 
-// A layout effect picks the portal target before the browser paints. On the server, where
-// layout effects never run, a plain effect avoids React 18's warning about them.
-const useIsomorphicLayoutEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect;
-
 /** The menu's own items, in order. */
 const itemsOf = (menu: HTMLElement) =>
   Array.from(menu.querySelectorAll<HTMLElement>(ITEMS)).filter(
@@ -188,27 +186,6 @@ function moveTo(key: string, from: number, count: number): number | undefined {
     default:
       return undefined;
   }
-}
-
-/** The visible part of the viewport, in the coordinates of `position: fixed`. */
-function visibleViewport() {
-  // The visual viewport, when there is one: it shrinks for the iOS keyboard and pinch zoom,
-  // and its offset says where it sits in the layout viewport.
-  const visual = window.visualViewport;
-  if (visual) {
-    return {
-      top: visual.offsetTop,
-      left: visual.offsetLeft,
-      width: visual.width,
-      height: visual.height,
-    };
-  }
-  return { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight };
-}
-
-function setRef<T>(ref: ForwardedRef<T>, value: T | null) {
-  if (typeof ref === 'function') ref(value);
-  else if (ref) ref.current = value;
 }
 
 interface MenuContextValue {
@@ -514,7 +491,7 @@ export const GlassMenu = forwardRef<HTMLDivElement, GlassMenuProps>(function Gla
       setContainer(null);
       return;
     }
-    setContainer(anchor.current?.closest<HTMLElement>('dialog[open]') ?? document.body);
+    setContainer(floatingContainer(anchor.current));
   }, [open, anchor]);
 
   if (!open || !container) return null;

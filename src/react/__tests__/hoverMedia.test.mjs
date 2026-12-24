@@ -15,10 +15,12 @@ const HOVER = /:hover(?![\w-])/;
 const read = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 const glassCss = read('glass.css');
 const darkCss = read('dark.css');
+const controlsCss = read('controls.css');
 
 const STYLESHEETS = [
   ['src/glass.css', glassCss],
   ['src/dark.css', darkCss],
+  ['src/controls.css', controlsCss],
   ['buttons.css', buttonsCss(glassCss)],
   ['glass.unlayered.css', unlayer(glassCss)],
   ['dark.unlayered.css', unlayer(darkCss)],
