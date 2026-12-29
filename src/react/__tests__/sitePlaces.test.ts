@@ -1,37 +1,24 @@
 import { PLACES } from '../../../site/places';
 import { rankCommands } from '../rankCommands';
 
+/** The words that must find each section before any other. */
+const FIRST_FOR = {
+  overlays: 'sheet menu popover tooltip dialog confirm modal sheets glasssheet drawer',
+  status: 'toast progress spinner skeleton loading toasts snackbar',
+  fields: 'input select email',
+  choices: 'toggle checkbox',
+  bench: 'refraction lens ior bezel',
+  theme: 'accent colour color css picker',
+  install: 'npm',
+  navigation: 'tabs accordion badge',
+  ranges: 'slider',
+  buttons: 'button ghost',
+};
+
 describe('the sections in the search of the playground', () => {
-  it.each([
-    ['sheet', 'overlays'],
-    ['menu', 'overlays'],
-    ['popover', 'overlays'],
-    ['tooltip', 'overlays'],
-    ['dialog', 'overlays'],
-    ['confirm', 'overlays'],
-    ['modal', 'overlays'],
-    ['toast', 'status'],
-    ['progress', 'status'],
-    ['spinner', 'status'],
-    ['skeleton', 'status'],
-    ['loading', 'status'],
-    ['input', 'fields'],
-    ['select', 'fields'],
-    ['email', 'fields'],
-    ['toggle', 'choices'],
-    ['refraction', 'bench'],
-    ['accent', 'theme'],
-    ['colour', 'theme'],
-    ['color', 'theme'],
-    ['css', 'theme'],
-    ['npm', 'install'],
-    ['lens', 'bench'],
-    ['tabs', 'navigation'],
-    ['accordion', 'navigation'],
-    ['slider', 'ranges'],
-    ['button', 'buttons'],
-    ['checkbox', 'choices'],
-  ])('finds "%s" in the section "%s" first', (word, expected) => {
+  it.each(
+    Object.entries(FIRST_FOR).flatMap(([id, words]) => words.split(' ').map((word) => [word, id])),
+  )('finds "%s" in the section "%s" first', (word, expected) => {
     const [first] = rankCommands(PLACES, word);
 
     expect(first?.id).toBe(expected);

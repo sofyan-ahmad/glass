@@ -1,65 +1,76 @@
+const words = (list: string) => list.split(' ');
+
 /**
  * The sections of the page, for the search. The keywords are the names of the components in a
- * section, and the other words people type for them.
+ * section, and the other words people type for them. The start of a word finds it too, so they
+ * are plurals. The hint says what a section holds when its label does not.
  */
 export const PLACES = [
-  { id: 'bench', label: 'Lens bench', keywords: ['refraction', 'snell', 'chart', 'demo'] },
+  {
+    id: 'bench',
+    label: 'Lens bench',
+    hint: 'Refraction',
+    keywords: words('refraction snell ior index bezel depth glasslens'),
+  },
   {
     id: 'theme',
     label: 'Theme',
-    keywords: [
-      'accent',
-      'colour',
-      'color',
-      'blur',
-      'radius',
-      'capsule',
-      'css',
-      'tokens',
-      'customise',
-      'customize',
-    ],
+    hint: 'Accent, blur, radius',
+    keywords: words(
+      'accents colours colors picker blur radius capsules css tokens customise customize',
+    ),
   },
   {
     id: 'buttons',
     label: 'Buttons',
-    keywords: ['variant', 'primary', 'danger', 'link', 'compact'],
+    keywords: words(
+      'variants primary danger link compact ghost outline soft dashed success glassbutton',
+    ),
   },
-  { id: 'choices', label: 'Switch, checkbox, radio', keywords: ['toggle', 'tick', 'option'] },
+  {
+    id: 'choices',
+    label: 'Switch, checkbox, radio',
+    keywords: words('toggles tick options glassswitch glasscheckbox glassradio'),
+  },
   {
     id: 'overlays',
     label: 'Overlays',
-    keywords: [
-      'menu',
-      'dropdown',
-      'popover',
-      'tooltip',
-      'sheet',
-      'dialog',
-      'modal',
-      'confirm',
-      'alert',
-    ],
+    hint: 'Menu, popover, tooltip, sheet, confirm',
+    keywords: words(
+      'menus dropdowns popovers tooltips sheets drawers dialogs modals confirm alerts glassmenu glasspopover glasstooltip glasssheet glassconfirm',
+    ),
   },
   {
     id: 'navigation',
     label: 'Tabs, tab bar, accordion',
-    keywords: ['navigation', 'faq', 'disclosure'],
+    keywords: words(
+      'navigation navbar faq disclosure collapse badge glasstabs glasstabbar glassaccordion',
+    ),
   },
   {
     id: 'fields',
     label: 'Fields',
-    keywords: ['input', 'text', 'email', 'select', 'form', 'label', 'error', 'validation'],
+    hint: 'Input, select',
+    keywords: words(
+      'inputs text email selects forms labels hints errors validation glassinput glassselect',
+    ),
   },
-  { id: 'ranges', label: 'Segmented control and slider', keywords: ['range', 'picker'] },
+  {
+    id: 'ranges',
+    label: 'Segmented control and slider',
+    keywords: words('range glasssegmented glassslider'),
+  },
   {
     id: 'status',
     label: 'Status',
-    keywords: ['progress', 'spinner', 'skeleton', 'toast', 'loading', 'notification', 'message'],
+    hint: 'Progress, spinner, skeleton, toast',
+    keywords: words(
+      'progress spinners loaders skeletons toasts snackbar loading notifications messages errors alerts glassprogress glassspinner glassskeleton',
+    ),
   },
   {
     id: 'install',
     label: 'Install',
-    keywords: ['npm', 'pnpm', 'import', 'setup', 'tailwind', 'browser', 'safari', 'firefox'],
+    keywords: words('npm pnpm import setup tailwind browsers chrome edge safari firefox'),
   },
-] as const;
+];

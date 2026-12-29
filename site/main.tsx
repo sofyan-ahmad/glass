@@ -111,9 +111,10 @@ function App() {
   useGlassCommandKey(() => setPalette((open) => !open));
 
   const commands: GlassCommandItem[] = [
-    ...PLACES.map(({ id, label, keywords }) => ({
+    ...PLACES.map(({ id, label, hint, keywords }) => ({
       id,
       label,
+      hint,
       group: 'Go to',
       keywords,
       onSelect: () => {
