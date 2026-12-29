@@ -186,6 +186,10 @@ async function behaves(page, engine) {
     const input = page.getByRole('combobox', { name: 'Command palette' });
     await settled(page);
     await accessibleHere();
+    await input.fill('sheet');
+    const found = await page.locator('.glass-command').getByRole('option').allInnerTexts();
+    assert.equal(found.length, 1);
+    assert.match(found[0], /^Overlays/);
     await input.fill('dark');
     assert.equal(await page.locator('.glass-command').getByRole('option').count(), 1);
     await input.press('Enter');

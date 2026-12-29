@@ -20,6 +20,7 @@ import { Bench } from './Bench';
 import { CodeBlock } from './CodeBlock';
 import { Gallery } from './Gallery';
 import { Auto, Moon, Search, Sun } from './icons';
+import { PLACES } from './places';
 import './site.css';
 import { DEFAULT_THEME, themeTokens, useTheme, type Appearance, type Theme } from './theme';
 
@@ -27,19 +28,6 @@ const APPEARANCES = [
   { value: 'light', label: 'Light', icon: <Sun size={18} /> },
   { value: 'dark', label: 'Dark', icon: <Moon size={18} /> },
   { value: 'system', label: 'Same as the system', icon: <Auto size={18} /> },
-] as const;
-
-const PLACES = [
-  ['bench', 'Lens bench'],
-  ['theme', 'Theme'],
-  ['buttons', 'Buttons'],
-  ['choices', 'Switch, checkbox, radio'],
-  ['overlays', 'Overlays'],
-  ['navigation', 'Tabs, tab bar, accordion'],
-  ['fields', 'Fields'],
-  ['ranges', 'Segmented control and slider'],
-  ['status', 'Status'],
-  ['install', 'Install'],
 ] as const;
 
 const ACCENTS = [
@@ -123,10 +111,12 @@ function App() {
   useGlassCommandKey(() => setPalette((open) => !open));
 
   const commands: GlassCommandItem[] = [
-    ...PLACES.map(([id, label]) => ({
+    ...PLACES.map(({ id, label, hint, keywords }) => ({
       id,
       label,
+      hint,
       group: 'Go to',
+      keywords,
       onSelect: () => {
         document.getElementById(id)?.scrollIntoView();
         history.replaceState(null, '', `#${id}`);
