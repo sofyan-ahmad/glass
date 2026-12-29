@@ -22,6 +22,9 @@ const CONFIRM_VARIANT: Record<GlassConfirmTone, GlassButtonVariant> = {
   success: 'success',
 };
 
+/** How long a second click can still belong to the opener's: past the usual 500 ms double click. */
+const DOUBLE_CLICK_MS = 700;
+
 export interface GlassConfirmProps {
   open: boolean;
   /** The confirm button. */
@@ -70,6 +73,8 @@ export interface GlassConfirmHook {
  * Focus starts on the confirm button (for `neutral` and `success`), or on Cancel when `tone`
  * is `danger` (or confirm is disabled), so a stray Enter never does the irreversible thing.
  * An element in `children` with `autoFocus` (or `autofocus`) keeps focus instead.
+ *
+ * The confirm button ignores the second click of a double click just after it opens.
  */
 export function GlassConfirm({
   open,
@@ -88,6 +93,7 @@ export function GlassConfirm({
   const detailsRef = useRef<HTMLDivElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const openedAt = useRef(0);
   const titleId = useId();
   const messageId = useId();
   const hasMessage = renders(message);
@@ -99,7 +105,10 @@ export function GlassConfirm({
     const dialog = dialogRef.current;
     if (!dialog) return;
     const isOpen = dialog.hasAttribute('open');
-    if (open && !isOpen) openDialog(dialog);
+    if (open && !isOpen) {
+      openDialog(dialog);
+      openedAt.current = performance.now();
+    }
     if (!open && isOpen) closeDialog(dialog);
     setShown(open);
   }, [open]);
@@ -174,7 +183,14 @@ export function GlassConfirm({
               ref={confirmRef}
               variant={CONFIRM_VARIANT[tone]}
               disabled={confirmDisabled}
-              onClick={onConfirm}
+              onClick={(e) => {
+                // The second click of a double click on the opener can land here, before the
+                // question has been read. Only just after it opens: later, a fast second click
+                // is a retry. A click from the keyboard has detail 0.
+                const justOpened = performance.now() - openedAt.current < DOUBLE_CLICK_MS;
+                if (e.detail > 1 && justOpened) return;
+                onConfirm();
+              }}
             >
               {confirmLabel}
             </GlassButton>
