@@ -49,6 +49,14 @@ function setup(props: DisplayProps = { message: 'It cannot be undone.' }) {
   return { ...utils, user, dialog, open, onConfirm, onCancel };
 }
 
+// Only the clock is faked: it stands still until a test moves it.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['performance'] });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('GlassConfirm', () => {
   it('is a modal alertdialog named by its title and described by its message', () => {
     const { dialog, open } = setup();
@@ -143,6 +151,36 @@ describe('GlassConfirm', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(onCancel).not.toHaveBeenCalled();
     expect(dialog).not.toHaveAttribute('open');
+  });
+
+  it('ignores the second click of a double click just after it opens, and stays open', () => {
+    const { dialog, open, onConfirm, onCancel } = setup({ confirmLabel: 'Delete' });
+    open();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }), { detail: 2 });
+
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(dialog).toHaveAttribute('open');
+  });
+
+  it('calls onConfirm for the second click of a double click later on, e.g. a fast retry', () => {
+    const { open, onConfirm } = setup({ confirmLabel: 'Delete' });
+    open();
+    vi.advanceTimersByTime(1000);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }), { detail: 2 });
+
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls onConfirm on Enter just after it opens', async () => {
+    const { user, open, onConfirm } = setup();
+    open();
+
+    await user.keyboard('{Enter}');
+
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
   it('calls onCancel from the cancel button, named by cancelLabel', async () => {
@@ -266,6 +304,18 @@ describe('useGlassConfirm', () => {
 
     await expect(answer).resolves.toBe(true);
     expect(dialog).not.toHaveAttribute('open');
+  });
+
+  it('does not answer on the second click of a double click just after it opens', async () => {
+    const { ask, dialog } = setupHook();
+    const settled = vi.fn();
+    void ask({ title: 'Leave the group?', confirmLabel: 'Leave' }).then(settled);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }), { detail: 2 });
+    await act(async () => {}); // lets a resolved promise call `settled`
+
+    expect(settled).not.toHaveBeenCalled();
+    expect(dialog).toHaveAttribute('open');
   });
 
   it('resolves false when cancelled', async () => {
