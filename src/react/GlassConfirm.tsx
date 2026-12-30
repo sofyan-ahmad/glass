@@ -9,7 +9,7 @@ import {
   type SyntheticEvent,
 } from 'react';
 import { cx } from './cx';
-import { canShowModal, closeDialog, openDialog } from './dialog';
+import { canShowModal, closeDialog, justOpened, openDialog } from './dialog';
 import { GlassButton, type GlassButtonVariant } from './GlassButton';
 import { renders } from './node';
 import { useIsomorphicLayoutEffect } from './refs';
@@ -21,9 +21,6 @@ const CONFIRM_VARIANT: Record<GlassConfirmTone, GlassButtonVariant> = {
   danger: 'danger',
   success: 'success',
 };
-
-/** How long a second click can still belong to the opener's: past the usual 500 ms double click. */
-const DOUBLE_CLICK_MS = 700;
 
 export interface GlassConfirmProps {
   open: boolean;
@@ -187,8 +184,7 @@ export function GlassConfirm({
                 // The second click of a double click on the opener can land here, before the
                 // question has been read. Only just after it opens: later, a fast second click
                 // is a retry. A click from the keyboard has detail 0.
-                const justOpened = performance.now() - openedAt.current < DOUBLE_CLICK_MS;
-                if (e.detail > 1 && justOpened) return;
+                if (e.detail > 1 && justOpened(openedAt.current)) return;
                 onConfirm();
               }}
             >

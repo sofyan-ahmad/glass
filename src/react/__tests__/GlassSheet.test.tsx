@@ -64,6 +64,21 @@ const finger = (target: Element, y: number, identifier = 0) => ({
   target,
 });
 
+/** A pointer event past the sheet's edge. jsdom drops the coordinates of a PointerEvent. */
+const pointOutside = (target: Element, type: 'pointerdown' | 'pointerup') =>
+  fireEvent(target, new MouseEvent(type, { bubbles: true, clientX: 500, clientY: 10 }));
+
+const press = (target: Element) => {
+  pointOutside(target, 'pointerdown');
+  pointOutside(target, 'pointerup');
+};
+
+/** What the browser does on Esc or light dismiss: it closes the dialog unless cancelled. */
+function requestClose(dialog: Element) {
+  const goesOn = fireEvent(dialog, new Event('cancel', { cancelable: true }));
+  if (goesOn) fireEvent(dialog, new Event('close'));
+}
+
 /** Drag with one finger from y0 to y1 on `target`, in `steps` moves `msPerStep` apart. */
 function swipe(target: Element, y0: number, y1: number, steps = 5, msPerStep = 40) {
   fireEvent.touchStart(target, { touches: [finger(target, y0)] });
@@ -146,15 +161,53 @@ describe('GlassSheet', () => {
 
   it('closes on a press on the backdrop, not on one in a menu that reaches past its edge', () => {
     const { dialog, onClose } = setup();
-    // jsdom drops the coordinates of a PointerEvent, not those of a MouseEvent.
-    const press = (target: Element) => {
-      for (const type of ['pointerdown', 'pointerup']) {
-        fireEvent(target, new MouseEvent(type, { bubbles: true, clientX: 500, clientY: 10 }));
-      }
-    };
+    vi.advanceTimersByTime(1000);
+
     press(screen.getByText('Body text'));
     expect(onClose).not.toHaveBeenCalled();
 
+    press(dialog);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('stays open when the second click of a double click on the opener lands outside', () => {
+    const { dialog, onClose } = setup();
+
+    pointOutside(dialog, 'pointerdown');
+    requestClose(dialog);
+    expect(onClose).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1000);
+    pointOutside(dialog, 'pointerdown');
+    requestClose(dialog);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('closes on Esc, also just after it opens', () => {
+    const { dialog, onClose } = setup();
+
+    requestClose(dialog);
+
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('closes on the first Esc after a press outside that did not ask it to close', () => {
+    const { dialog, onClose } = setup();
+    pointOutside(dialog, 'pointerdown');
+
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    requestClose(dialog);
+
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('ignores a press outside just after it opens where light dismiss is not native', () => {
+    const { dialog, onClose } = setup();
+
+    press(dialog);
+    expect(onClose).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1000);
     press(dialog);
     expect(onClose).toHaveBeenCalledOnce();
   });

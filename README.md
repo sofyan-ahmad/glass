@@ -326,7 +326,8 @@ the components stay out of the bundle.
 ### `GlassSheet`
 
 A modal on a native `<dialog>`: the page goes inert, focus stays inside, Esc closes it and
-focus returns to the opener. A tap outside closes it too.
+focus returns to the opener. A tap outside closes it too, except in the first moment after it
+opens, so a double click on the button that opens it does not close it again.
 
 - **Phones, and touch tablets up to 1024px wide (sheet mode):** a bottom sheet with a
   grabber, docked to the bottom of the screen. It is edge to edge on a phone, and at most
@@ -651,6 +652,8 @@ useGlassCommandKey(() => setOpen((was) => !was)); // Cmd+K or Ctrl+K
 
 The search ignores case and accents, and takes the letters of a label in order ("ntk" finds
 "New ticket"). The palette closes before `onSelect` runs, so a command can open a dialog.
+A press outside in the first moment after it opens is ignored, so a double click on the
+button that opens it does not close it again.
 Translate `label`, `emptyLabel`, `countLabel` and `closeLabel`.
 
 ### Progress, spinner, skeleton

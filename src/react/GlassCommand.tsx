@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { CloseIcon } from './CloseIcon';
 import { cx } from './cx';
-import { closeDialog, openDialog } from './dialog';
+import { closeDialog, justOpened, openDialog } from './dialog';
 import { renders } from './node';
 import { rankCommands } from './rankCommands';
 
@@ -258,6 +258,7 @@ export function GlassCommand({
 }: GlassCommandProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const pressedBackdrop = useRef(false);
+  const openedAt = useRef(0);
   /** The dialog is closing because the page closed it, so its close event is not news. */
   const closedHere = useRef(false);
   /** Commands run so far. A command may open the palette again at once, with other items: `open`
@@ -270,6 +271,7 @@ export function GlassCommand({
     if (open) {
       closedHere.current = false;
       openDialog(dialog);
+      openedAt.current = performance.now();
     } else {
       closedHere.current = true;
       closeDialog(dialog);
@@ -296,7 +298,8 @@ export function GlassCommand({
       // The dialog has no padding, so a press on the element itself is one on its backdrop. Both
       // the press and the release: a text selection dragged outside does not close it.
       onPointerDown={(e) => {
-        pressedBackdrop.current = e.target === e.currentTarget;
+        // Just after it opens, it can be the second click of a double click on the opener.
+        pressedBackdrop.current = e.target === e.currentTarget && !justOpened(openedAt.current);
       }}
       onClick={(e) => {
         if (pressedBackdrop.current && e.target === e.currentTarget) onClose();
