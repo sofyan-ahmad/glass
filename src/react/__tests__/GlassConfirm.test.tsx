@@ -183,6 +183,16 @@ describe('GlassConfirm', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
+  it('calls onCancel on Enter just after it opens when the tone is danger', async () => {
+    const { user, open, onConfirm, onCancel } = setup({ tone: 'danger' });
+    open();
+
+    await user.keyboard('{Enter}');
+
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
   it('calls onCancel from the cancel button, named by cancelLabel', async () => {
     const { user, open, onConfirm, onCancel } = setup({ cancelLabel: 'Batal' });
     open();
@@ -191,6 +201,27 @@ describe('GlassConfirm', () => {
 
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('ignores the second click of a double click on Cancel just after it opens', () => {
+    const { dialog, open, onConfirm, onCancel } = setup();
+    open();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }), { detail: 2 });
+
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(dialog).toHaveAttribute('open');
+  });
+
+  it('calls onCancel for the second click of a double click later on', () => {
+    const { open, onCancel } = setup();
+    open();
+    vi.advanceTimersByTime(1000);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }), { detail: 2 });
+
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it('cancels on Esc', async () => {
@@ -312,6 +343,18 @@ describe('useGlassConfirm', () => {
     void ask({ title: 'Leave the group?', confirmLabel: 'Leave' }).then(settled);
 
     fireEvent.click(screen.getByRole('button', { name: 'Leave' }), { detail: 2 });
+    await act(async () => {}); // lets a resolved promise call `settled`
+
+    expect(settled).not.toHaveBeenCalled();
+    expect(dialog).toHaveAttribute('open');
+  });
+
+  it('does not cancel on the second click of a double click just after it opens', async () => {
+    const { ask, dialog } = setupHook();
+    const settled = vi.fn();
+    void ask({ title: 'Leave the group?' }).then(settled);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }), { detail: 2 });
     await act(async () => {}); // lets a resolved promise call `settled`
 
     expect(settled).not.toHaveBeenCalled();

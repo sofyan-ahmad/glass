@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type SyntheticEvent,
 } from 'react';
@@ -71,7 +72,7 @@ export interface GlassConfirmHook {
  * is `danger` (or confirm is disabled), so a stray Enter never does the irreversible thing.
  * An element in `children` with `autoFocus` (or `autofocus`) keeps focus instead.
  *
- * The confirm button ignores the second click of a double click just after it opens.
+ * Both buttons ignore the second click of a double click just after it opens.
  */
 export function GlassConfirm({
   open,
@@ -144,6 +145,11 @@ export function GlassConfirm({
     onCancel();
   };
 
+  // The second click of a double click on the opener can land on either button, before the
+  // question has been read. Only just after it opens: later, a fast second click is a retry.
+  // A click from the keyboard has detail 0.
+  const isOpenersSecondClick = (e: ReactMouseEvent) => e.detail > 1 && justOpened(openedAt.current);
+
   return (
     <dialog
       ref={dialogRef}
@@ -173,7 +179,12 @@ export function GlassConfirm({
             </div>
           )}
           <div className="glass-confirm-actions">
-            <GlassButton ref={cancelRef} onClick={onCancel}>
+            <GlassButton
+              ref={cancelRef}
+              onClick={(e) => {
+                if (!isOpenersSecondClick(e)) onCancel();
+              }}
+            >
               {cancelLabel}
             </GlassButton>
             <GlassButton
@@ -181,11 +192,7 @@ export function GlassConfirm({
               variant={CONFIRM_VARIANT[tone]}
               disabled={confirmDisabled}
               onClick={(e) => {
-                // The second click of a double click on the opener can land here, before the
-                // question has been read. Only just after it opens: later, a fast second click
-                // is a retry. A click from the keyboard has detail 0.
-                if (e.detail > 1 && justOpened(openedAt.current)) return;
-                onConfirm();
+                if (!isOpenersSecondClick(e)) onConfirm();
               }}
             >
               {confirmLabel}

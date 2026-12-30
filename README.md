@@ -752,12 +752,12 @@ try {
 
 A question that has to be answered, on a native `<dialog>` with `role="alertdialog"`. Esc
 cancels; a tap outside does nothing. Focus starts on the confirm button, or on Cancel when
-`tone="danger"`, so a stray Enter never deletes anything. The confirm button also ignores
-the second click of a double click just after the dialog opens, so a double click on the
-button that opens it does not answer it. `tone="success"` gives the confirm button the
-green success look for a positive outcome (publish, approve), with focus on it as for the
-default `neutral`. Put `autoFocus` on an element in `children` to start there instead.
-Focus returns to the opener on close.
+`tone="danger"`, so a stray Enter never deletes anything. Both buttons ignore the second
+click of a double click just after the dialog opens, so a double click on the button that
+opens it does not answer it. `tone="success"` gives the confirm button the green success
+look for a positive outcome (publish, approve), with focus on it as for the default
+`neutral`. Put `autoFocus` on an element in `children` to start there instead. Focus
+returns to the opener on close.
 
 ```tsx
 import { GlassConfirm, useGlassConfirm } from '@sofyan/glass/react';
