@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { CloseIcon } from './CloseIcon';
 import { cx } from './cx';
-import { closeDialog, openDialog } from './dialog';
+import { closeDialog, justOpened, openDialog } from './dialog';
 import { useSwipeToClose } from './swipe';
 
 export interface GlassSheetProps {
@@ -53,6 +53,8 @@ const isOutside = (e: ReactMouseEvent<HTMLDialogElement>) => {
  *
  * Opening focuses the dialog itself rather than the close button, so screen readers start
  * at the title and no focus ring flashes on the ✕ for touch users.
+ *
+ * A press outside just after it opens is ignored: it can be the second click of a double click.
  */
 export function GlassSheet({
   open,
@@ -70,12 +72,17 @@ export function GlassSheet({
   const bodyRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const pressedOutside = useRef(false);
+  const openedAt = useRef(0);
+  /** The last press was outside, but too soon after opening to be meant for the backdrop. */
+  const strayPress = useRef(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog || open === dialog.hasAttribute('open')) return;
     if (open) {
       openDialog(dialog);
+      openedAt.current = performance.now();
+      strayPress.current = false;
       dialog.focus({ preventScroll: true });
       if (bodyRef.current) bodyRef.current.scrollTop = 0;
     } else {
@@ -96,10 +103,22 @@ export function GlassSheet({
       onClose={() => {
         if (open) onClose();
       }}
+      // The light dismiss of a stray press. Esc comes here too, with no press before it.
+      onCancel={(e) => {
+        if (strayPress.current && justOpened(openedAt.current)) e.preventDefault();
+        strayPress.current = false;
+      }}
+      // After a key press, the next cancel is Esc, not the stray press.
+      onKeyDown={() => {
+        strayPress.current = false;
+      }}
       // Without `closedby`: close only when both the press and the release are outside the
       // box, so a text selection dragged onto the backdrop does not dismiss.
       onPointerDown={(e) => {
-        pressedOutside.current = needsLightDismissFallback() && isOutside(e);
+        const outside = isOutside(e);
+        // By time alone: `detail`, the click count, is always 0 on a pointerdown.
+        strayPress.current = outside && justOpened(openedAt.current);
+        pressedOutside.current = needsLightDismissFallback() && outside && !strayPress.current;
       }}
       onPointerUp={(e) => {
         if (pressedOutside.current && isOutside(e)) onClose();

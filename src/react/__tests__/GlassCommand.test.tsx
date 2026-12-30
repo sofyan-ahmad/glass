@@ -126,6 +126,25 @@ describe('GlassCommand', () => {
     expect(screen.queryByRole('combobox')).toBeNull();
   });
 
+  it('closes on a press on the backdrop, but not on the second click of a double click', () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    onTestFinished(() => void vi.useRealTimers());
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    const press = () => {
+      const dialog = screen.getByRole('dialog');
+      fireEvent.pointerDown(dialog);
+      fireEvent.click(dialog);
+    };
+
+    press();
+    expect(input()).toBeInTheDocument();
+
+    vi.advanceTimersByTime(1000);
+    press();
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
   it('opens again, with an empty search, for a command that asks for a second list', async () => {
     const themes = [{ id: 'dusk', label: 'Dusk', onSelect: () => {} }];
     function App() {
