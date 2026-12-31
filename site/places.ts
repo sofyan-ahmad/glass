@@ -74,3 +74,18 @@ export const PLACES = [
     keywords: words('npm pnpm import setup tailwind browsers chrome edge safari firefox'),
   },
 ];
+
+/**
+ * Goes to a section of the page. Focus moves to its heading, so a screen reader says where it is
+ * and the next Tab goes into the section, not back to the header.
+ */
+export function goToPlace(id: string): void {
+  const section = document.getElementById(id);
+  if (!section) return;
+  section.scrollIntoView();
+  history.replaceState(null, '', `#${id}`);
+  const target = section.querySelector<HTMLElement>('h1, h2, h3') ?? section;
+  // Focusable from script, but not a stop for Tab.
+  if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+}
