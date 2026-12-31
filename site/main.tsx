@@ -20,7 +20,7 @@ import { Bench } from './Bench';
 import { CodeBlock } from './CodeBlock';
 import { Gallery } from './Gallery';
 import { Auto, Moon, Search, Sun } from './icons';
-import { PLACES } from './places';
+import { goToPlace, PLACES } from './places';
 import './site.css';
 import { DEFAULT_THEME, themeTokens, useTheme, type Appearance, type Theme } from './theme';
 
@@ -117,10 +117,7 @@ function App() {
       hint,
       group: 'Go to',
       keywords,
-      onSelect: () => {
-        document.getElementById(id)?.scrollIntoView();
-        history.replaceState(null, '', `#${id}`);
-      },
+      onSelect: () => goToPlace(id),
     })),
     ...APPEARANCES.map(({ value, label, icon }) => ({
       id: `appearance-${value}`,
