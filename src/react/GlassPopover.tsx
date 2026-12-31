@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from './cx';
+import { justOpened } from './dialog';
 import type { MenuAlign, MenuSide } from './placeMenu';
 import { useIsomorphicLayoutEffect } from './refs';
 import { useFloating } from './useFloating';
@@ -46,7 +47,8 @@ export interface GlassPopoverHook<T extends HTMLElement = HTMLButtonElement> {
     'aria-haspopup': 'dialog';
     'aria-expanded': boolean;
     'aria-controls'?: string;
-    onClick: () => void;
+    /** Pass the click event on when you call it yourself: it tells a double click apart. */
+    onClick: (event?: { detail?: number }) => void;
   };
   /** Spread on <GlassPopover>. */
   popover: {
@@ -58,14 +60,33 @@ export interface GlassPopoverHook<T extends HTMLElement = HTMLButtonElement> {
   };
 }
 
-/** The trigger and the state for <GlassPopover>. Spread `trigger` and `popover`. */
+/**
+ * The trigger and the state for <GlassPopover>. Spread `trigger` and `popover`.
+ *
+ * A click toggles the popover. The second click of a double click is ignored just after it
+ * opens, so it stays open and keeps focus.
+ */
 export function useGlassPopover<T extends HTMLElement = HTMLButtonElement>(): GlassPopoverHook<T> {
   const ref = useRef<T>(null);
   const baseId = useId();
   const [open, setOpen] = useState(false);
+  const openedAt = useRef(0);
   const close = useCallback(() => setOpen(false), []);
   const triggerId = `${baseId}-trigger`;
   const id = `${baseId}-popover`;
+
+  const onClick = (e?: { detail?: number }) => {
+    // The second click of the double click that opened it. Its press moved focus to the trigger,
+    // where Esc does not reach the panel: focus goes back in.
+    if (open && (e?.detail ?? 0) > 1 && justOpened(openedAt.current)) {
+      const panel = document.getElementById(id);
+      if (panel) focusFirst(panel);
+      return;
+    }
+    if (!open) openedAt.current = performance.now();
+    setOpen((was) => !was);
+  };
+
   return {
     open,
     close,
@@ -75,7 +96,7 @@ export function useGlassPopover<T extends HTMLElement = HTMLButtonElement>(): Gl
       'aria-haspopup': 'dialog',
       'aria-expanded': open,
       'aria-controls': open ? id : undefined,
-      onClick: () => setOpen((was) => !was),
+      onClick,
     },
     popover: { open, onClose: close, anchor: ref, id, labelledBy: triggerId },
   };
@@ -103,6 +124,12 @@ const tabbable = (panel: HTMLElement) =>
       !passedOver(panel, element),
   );
 
+/** Focuses the first tab stop in `panel`, else the panel itself, unless focus is in it already. */
+function focusFirst(panel: HTMLElement) {
+  if (panel.contains(document.activeElement)) return;
+  (tabbable(panel)[0] ?? panel).focus({ preventScroll: true });
+}
+
 /** Keeps an event in the panel: React would bubble it through the portal to its parents. */
 const stop = (e: SyntheticEvent) => e.stopPropagation();
 
@@ -127,8 +154,7 @@ function PopoverPanel({
   // First focus, once it is placed. An `autoFocus` control in the content has it already.
   useLayoutEffect(() => {
     const panel = panelRef.current;
-    if (!placed || !panel || panel.contains(document.activeElement)) return;
-    (tabbable(panel)[0] ?? panel).focus({ preventScroll: true });
+    if (placed && panel) focusFirst(panel);
   }, [placed]);
 
   // However it closes, focus inside it goes back to the anchor rather than to <body>. A layout

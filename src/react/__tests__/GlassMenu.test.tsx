@@ -256,6 +256,60 @@ describe('useGlassMenu', () => {
     expect(item('Delete')).toHaveFocus();
   });
 
+  describe('two clicks in a row', () => {
+    // Only the clock is faked: it stands still until a test moves it.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['performance'] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('stays open on the second click of a double click', () => {
+      const { trigger, menu } = setup();
+
+      fireEvent.click(trigger, { detail: 1 });
+      fireEvent.click(trigger, { detail: 2 });
+
+      expect(menu()).toBeInTheDocument();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('takes focus back from the trigger on a double click, so Esc closes it', () => {
+      const { trigger, menu, item } = setup({ disabled: ['Copy'] });
+
+      fireEvent.click(trigger, { detail: 1 });
+      act(() => trigger.focus()); // as the second press does in a browser
+      fireEvent.click(trigger, { detail: 2 });
+
+      expect(item('Cut')).toHaveFocus();
+
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+
+      expect(menu()).toBeNull();
+      expect(trigger).toHaveFocus();
+    });
+
+    it('closes at once on a second single click', () => {
+      const { trigger, menu } = setup();
+
+      fireEvent.click(trigger, { detail: 1 });
+      fireEvent.click(trigger, { detail: 1 });
+
+      expect(menu()).toBeNull();
+    });
+
+    it('closes on the second click of a double click later on', () => {
+      const { trigger, menu } = setup();
+      fireEvent.click(trigger, { detail: 1 });
+      vi.advanceTimersByTime(1000);
+
+      fireEvent.click(trigger, { detail: 2 });
+
+      expect(menu()).toBeNull();
+    });
+  });
+
   it('closes from close()', async () => {
     const { user, trigger, hook, menu } = setup();
     await user.click(trigger);
