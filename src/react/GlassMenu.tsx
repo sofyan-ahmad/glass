@@ -18,6 +18,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from './cx';
+import { justOpened } from './dialog';
 import { renders } from './node';
 import { placeMenu, type MenuPlacement } from './placeMenu';
 import { setRef, useIsomorphicLayoutEffect } from './refs';
@@ -214,6 +215,8 @@ function useMenu(component: string): MenuContextValue {
  *
  * A click toggles the menu. Enter, Space and Down open it on the first item that can be
  * chosen, Up on the last. A pointer click focuses the first item too, so the keys work at once.
+ * The second click of a double click is ignored just after the menu opens, so it stays open
+ * and keeps focus.
  */
 export function useGlassMenu<T extends HTMLElement = HTMLButtonElement>(): GlassMenuHook<T> {
   const ref = useRef<T>(null);
@@ -221,6 +224,7 @@ export function useGlassMenu<T extends HTMLElement = HTMLButtonElement>(): Glass
   const triggerId = `${baseId}-trigger`;
   const menuId = `${baseId}-menu`;
   const [open, setOpen] = useState(false);
+  const openedAt = useRef(0);
   const close = useCallback(() => setOpen(false), []);
 
   const show = (edge: Edge) => {
@@ -230,8 +234,19 @@ export function useGlassMenu<T extends HTMLElement = HTMLButtonElement>(): Glass
 
   const onClick = (e: ReactMouseEvent<T>) => {
     if (e.defaultPrevented) return;
-    if (open) setOpen(false);
-    else show('first');
+    if (open) {
+      // The second click of the double click that opened it. Its press moved focus to the
+      // trigger, where Esc does not reach the menu: focus goes back in.
+      if (e.detail > 1 && justOpened(openedAt.current)) {
+        const menu = document.getElementById(menuId);
+        if (menu) focusEdge(menu, 'first');
+        return;
+      }
+      setOpen(false);
+      return;
+    }
+    openedAt.current = performance.now();
+    show('first');
   };
 
   const onKeyDown = (e: ReactKeyboardEvent<T>) => {

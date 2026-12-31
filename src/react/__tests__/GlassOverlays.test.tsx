@@ -181,6 +181,70 @@ describe('GlassPopover', () => {
     expect(panel()).toBeNull();
   });
 
+  describe('two clicks in a row on its trigger', () => {
+    // Only the clock is faked: it stands still until a test moves it.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['performance'] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('stays open on the second click of a double click', () => {
+      render(<Filter />);
+
+      fireEvent.click(trigger(), { detail: 1 });
+      fireEvent.click(trigger(), { detail: 2 });
+
+      expect(panel()).toBeInTheDocument();
+      expect(trigger()).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('takes focus back from the trigger on a double click, so Esc closes it', () => {
+      render(<Filter />);
+
+      fireEvent.click(trigger(), { detail: 1 });
+      act(() => trigger().focus()); // as the second press does in a browser
+      fireEvent.click(trigger(), { detail: 2 });
+
+      expect(screen.getByRole('button', { name: 'First' })).toHaveFocus();
+
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+
+      expect(panel()).toBeNull();
+      expect(trigger()).toHaveFocus();
+    });
+
+    it('takes focus back to the panel itself when nothing in it takes focus', () => {
+      render(<Filter>Only text</Filter>);
+
+      fireEvent.click(trigger(), { detail: 1 });
+      act(() => trigger().focus());
+      fireEvent.click(trigger(), { detail: 2 });
+
+      expect(panel()).toHaveFocus();
+    });
+
+    it('closes at once on a second single click', () => {
+      render(<Filter />);
+
+      fireEvent.click(trigger(), { detail: 1 });
+      fireEvent.click(trigger(), { detail: 1 });
+
+      expect(panel()).toBeNull();
+    });
+
+    it('closes on the second click of a double click later on', () => {
+      render(<Filter />);
+      fireEvent.click(trigger(), { detail: 1 });
+      vi.advanceTimersByTime(1000);
+
+      fireEvent.click(trigger(), { detail: 2 });
+
+      expect(panel()).toBeNull();
+    });
+  });
+
   it('goes on from the trigger when Tab leaves it, either way', async () => {
     render(<Filter />);
     await userEvent.click(trigger());

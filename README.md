@@ -627,7 +627,9 @@ const filter = useGlassPopover();
   it, so put nothing in it that people need. It describes the element and does not name it: an
   icon button still needs its `aria-label`.
 - The popover is a non-modal dialog. Focus moves in and returns to the trigger; Esc, a press
-  outside, or Tab past its end closes it. It follows its trigger while the page scrolls.
+  outside, or Tab past its end closes it. The second click of a double click is ignored just
+  after it opens, so a double click on the button that opens it does not close it again, and
+  focus stays in it. It follows its trigger while the page scrolls.
 - Both render into `<body>`, or into the open `<dialog>` around them: put the theme class on
   `<html>`.
 
@@ -889,9 +891,11 @@ function ChatActions() {
   goes to the next item that starts with it. Enter chooses and closes; Space on a radio or
   checkbox item (`GlassMenuCheckboxItem`) checks it and keeps the menu open. Esc closes and
   focus returns to the trigger; Tab closes and moves on from the trigger.
-- A click toggles the menu and focuses the first item, so the keys work at once. Choosing an
-  item runs `onSelect`, closes the menu and returns focus to the trigger (`keepOpen` keeps it
-  open). A press outside, a scroll outside the menu or a change of window width closes it.
+- A click toggles the menu and focuses the first item, so the keys work at once. The second
+  click of a double click is ignored just after the menu opens, so a double click on the
+  button that opens it does not close it again, and focus stays in it. Choosing an item runs
+  `onSelect`, closes the menu and returns focus to the trigger (`keepOpen` keeps it open). A
+  press outside, a scroll outside the menu or a change of window width closes it.
 - Disabled items stay focusable and are read, but cannot be chosen (APG).
 - The menu is rendered into `<body>` after mount, so no `overflow: hidden` parent clips it,
   and placed by script: below the trigger, or above when there is more room there, inside
