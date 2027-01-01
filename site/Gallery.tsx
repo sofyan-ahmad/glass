@@ -32,6 +32,7 @@ import {
   useGlassPopover,
 } from '../src/react';
 import { CodeBlock } from './CodeBlock';
+import { emailError } from './emailError';
 import { Bell, Copy, Home, Search, Trash, User } from './icons';
 
 interface DemoProps {
@@ -188,7 +189,7 @@ function Ranges() {
 
 function Fields() {
   const [email, setEmail] = useState('nadia@example');
-  const valid = /^\S+@\S+\.\S+$/.test(email);
+  const error = emailError(email);
   return (
     <Demo
       id="fields"
@@ -199,7 +200,7 @@ function Fields() {
   type="email"
   value={email}
   onChange={(e) => setEmail(e.target.value)}
-  error={valid ? undefined : 'Add the part after the dot, as in example.com'}
+  error={emailError(email)}
 />`}
     >
       <GlassInput
@@ -211,7 +212,7 @@ function Fields() {
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         hint="The tickets go here"
-        error={valid ? undefined : 'Add the part after the dot, as in example.com'}
+        error={error}
       />
       <GlassSelect id="demo-price" label="Price band" defaultValue="b">
         <option value="a">A, front stalls</option>
