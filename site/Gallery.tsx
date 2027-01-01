@@ -195,7 +195,8 @@ function Fields() {
       id="fields"
       title="Fields"
       about="A label, a hint and an error, tied to the control for screen readers."
-      code={`<GlassInput
+      code={`// emailError: your own check; it returns the advice, or undefined
+<GlassInput
   label="Email"
   type="email"
   value={email}

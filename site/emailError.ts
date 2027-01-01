@@ -10,8 +10,10 @@ export function emailError(value: string): string | undefined {
   const [name, domain, ...rest] = address.split('@');
   if (domain === undefined) return 'Add an @, as in nadia@example.com';
   if (rest.length > 0) return 'Use only one @';
-  if (!name) return 'Add your name before the @';
+  if (!name) return 'Add the part before the @';
 
+  if (!domain) return 'Add the part after the @, as in example.com';
+  if (domain.startsWith('.')) return 'Add the part before the dot, as in example.com';
   const hasDotInside = /[^.]\.[^.]/.test(domain);
   if (!hasDotInside) return 'Add the part after the dot, as in example.com';
   return undefined;

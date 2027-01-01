@@ -7,14 +7,18 @@ describe('the advice for the email example of the playground', () => {
     ['', 'Enter your email address'],
     ['   ', 'Enter your email address'],
     ['na dia@example.com', 'Take out the spaces'],
+    ['na\tdia@example.com', 'Take out the spaces'],
     ['nadia', 'Add an @, as in nadia@example.com'],
     ['-5', 'Add an @, as in nadia@example.com'],
     ['a@@b.c', 'Use only one @'],
-    ['@example.com', 'Add your name before the @'],
-    ['nadia@', PART_AFTER_DOT],
+    ['a@b@c.d', 'Use only one @'],
+    ['@', 'Add the part before the @'],
+    ['@example.com', 'Add the part before the @'],
+    ['nadia@', 'Add the part after the @, as in example.com'],
+    ['nadia@.com', 'Add the part before the dot, as in example.com'],
     ['nadia@example', PART_AFTER_DOT],
     ['nadia@example.', PART_AFTER_DOT],
-    ['nadia@.com', PART_AFTER_DOT],
+    ['nadia@a..b', PART_AFTER_DOT],
   ])('for "%s" is "%s"', (value, expected) => {
     const advice = emailError(value);
 
