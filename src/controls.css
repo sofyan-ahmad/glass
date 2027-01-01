@@ -701,12 +701,15 @@
     --lg-surface-blur: var(--lg-blur);
     --lg-shadow: var(--lg-shadow-lg);
     /* A grid, so every item is as wide as the longest label. Without room for that, a label
-       takes another line. */
+       takes another line. `fit-content`, so that a parent that sizes the bar to its content (a
+       centred grid or flex box) can still make it narrower: `max-content` alone, here for old
+       browsers, would keep every label on one line there. */
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     gap: 0.125rem;
     width: max-content;
+    width: fit-content;
     max-width: 100%;
     margin: 0;
     padding: 0.25rem;

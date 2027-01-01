@@ -45,6 +45,18 @@ describe('controls.css', () => {
     expect([...own].filter((name) => !used.has(name))).toEqual([]);
   });
 
+  it('lets a parent that sizes the tab bar to its content make it narrower', () => {
+    // In a centred grid or flex box, `max-content` alone keeps every label on one line.
+    const widths = [];
+    const maxWidths = [];
+    postcss.parse(controlsCss).walkRules('.glass-tabbar', (rule) => {
+      rule.walkDecls('width', (decl) => widths.push(decl.value));
+      rule.walkDecls('max-width', (decl) => maxWidths.push(decl.value));
+    });
+    expect(widths.at(-1)).toBe('fit-content');
+    expect(maxWidths).toEqual(['100%']);
+  });
+
   it('unwraps into an unlayered build', () => {
     expect(unlayer(controlsCss)).not.toContain('@layer');
   });
